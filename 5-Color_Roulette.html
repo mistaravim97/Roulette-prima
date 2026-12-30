@@ -1,0 +1,3672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sleepover Party — 5-Color Roulette &amp; Triple Dice</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    /* Bright, cheerful kid-friendly theme */
+    body {
+      font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(160deg, #e0f2fe 0%, #fef3c7 52%, #fce7f3 100%);
+      color: #1e293b;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    h1, h2, h3, h4, .font-fun {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+    }
+
+    .kid-card {
+      background: rgba(255, 255, 255, 0.96);
+      border: 3px solid rgba(255, 255, 255, 0.98);
+      box-shadow: 0 8px 20px rgba(30, 41, 59, 0.08);
+      contain: layout style;
+    }
+
+    /* Chunky playful 3D-style buttons */
+    button {
+      touch-action: manipulation;
+    }
+    .chunky-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    }
+    .chunky-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      filter: brightness(1.04);
+    }
+    .chunky-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.98);
+    }
+    .chunky-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .chip-selected {
+      box-shadow: 0 0 0 4px #facc15, 0 6px 14px rgba(245, 158, 11, 0.35);
+      transform: translateY(-2px) scale(1.03);
+    }
+
+    /* Winner glow animation (GPU-only transform, no animated box-shadow repaints) */
+    .winner-glow {
+      box-shadow: 0 0 0 5px #facc15, 0 10px 22px rgba(245, 158, 11, 0.55);
+      will-change: transform;
+      animation: winnerBounce 0.85s ease-in-out infinite alternate;
+    }
+    @keyframes winnerBounce {
+      from { transform: scale(1); }
+      to { transform: scale(1.035); }
+    }
+
+    /* Wheel container */
+    .wheel-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 340px;
+      aspect-ratio: 1 / 1;
+      margin: 0 auto;
+    }
+
+    /* GPU-composited wheel disc (drawn once, rotated via transform) */
+    #wheelCanvas {
+      will-change: transform;
+      transform: rotate(0rad);
+    }
+
+    /* Pointer tick animation */
+    #wheelPointer {
+      will-change: transform;
+      transition: transform 0.06s ease-out;
+      transform-origin: 50% 15%;
+    }
+    #wheelPointer.tick {
+      transform: translateX(-50%) rotate(-14deg);
+    }
+
+    /* Avatar picker */
+    .avatar-btn.selected {
+      background: #fef08a;
+      border-color: #f59e0b;
+      transform: scale(1.1);
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+    }
+
+    /* Toast animation */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeSlideIn 0.22s ease-out forwards;
+    }
+
+    /* Floating emoji reactions */
+    @keyframes floatReaction {
+      0% { opacity: 0; transform: translateY(30px) scale(0.7); }
+      15% { opacity: 1; transform: translateY(0px) scale(1.15); }
+      80% { opacity: 1; transform: translateY(-190px) scale(1); }
+      100% { opacity: 0; transform: translateY(-260px) scale(0.85); }
+    }
+    .floating-reaction {
+      animation: floatReaction 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Lobby 2-game picker */
+    .game-pick-btn.selected {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #92400e;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);
+      transform: translateY(-1px);
+    }
+
+    /* Triple Dice Dome & 3D-styled Die Cubes (GPU-only transforms) */
+    .dice-dome {
+      background: radial-gradient(circle at 30% 25%, #334155 0%, #0f172a 75%);
+      border: 5px solid #facc15;
+      box-shadow: inset 0 8px 24px rgba(0, 0, 0, 0.55), 0 10px 24px rgba(15, 23, 42, 0.25);
+    }
+    .dice-cube {
+      width: 82px;
+      height: 82px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, #ffffff 0%, #e2e8f0 100%);
+      border: 3px solid #cbd5e1;
+      box-shadow: 0 6px 0 #94a3b8, 0 10px 18px rgba(0, 0, 0, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      will-change: transform;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.18s ease;
+    }
+    @media (max-width: 400px) {
+      .dice-cube {
+        width: 70px;
+        height: 70px;
+        border-radius: 15px;
+      }
+    }
+    @keyframes diceTumble {
+      0% { transform: translate3d(-3px, -4px, 0) rotate(-10deg) scale(0.96); }
+      25% { transform: translate3d(4px, 3px, 0) rotate(9deg) scale(1.03); }
+      50% { transform: translate3d(-4px, 3px, 0) rotate(-8deg) scale(0.97); }
+      75% { transform: translate3d(3px, -4px, 0) rotate(11deg) scale(1.03); }
+      100% { transform: translate3d(-3px, -4px, 0) rotate(-10deg) scale(0.96); }
+    }
+    .dice-shaking {
+      animation: diceTumble 0.22s linear infinite;
+    }
+    @keyframes dicePop {
+      0% { transform: scale(1.24) rotate(-6deg); }
+      60% { transform: scale(0.94) rotate(2deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    .dice-locked {
+      border-color: #facc15;
+      box-shadow: 0 6px 0 #ca8a04, 0 0 18px rgba(250, 204, 21, 0.55);
+      animation: dicePop 0.28s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-300 selection:text-slate-900">
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Floating Emoji Reactions Overlay -->
+  <div id="reactionOverlay" class="fixed inset-0 z-40 pointer-events-none overflow-hidden"></div>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 1: SIMPLE KID-FRIENDLY LOBBY                                   -->
+  <!-- =================================================================== -->
+  <div id="lobbyView" class="min-h-screen flex items-center justify-center px-4 py-8">
+    <div class="w-full max-w-lg flex flex-col gap-5">
+      <!-- Cheerful Title -->
+      <div class="text-center flex flex-col items-center gap-2">
+        <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-400 via-orange-400 to-pink-500 flex items-center justify-center shadow-lg border-4 border-white text-4xl">
+          🎉
+        </div>
+        <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-slate-800">Sleepover Party</h1>
+        <p class="text-base font-bold text-slate-600">5-Color Roulette &amp; Triple Dice!</p>
+      </div>
+
+      <!-- Name & Avatar Card -->
+      <div class="kid-card rounded-3xl p-5 sm:p-6 flex flex-col gap-4">
+        <div>
+          <label for="nicknameInput" class="block text-sm font-extrabold text-slate-700 mb-1.5">
+            1. What's your name?
+          </label>
+          <input
+            id="nicknameInput"
+            type="text"
+            maxlength="14"
+            placeholder="Type your name..."
+            class="w-full bg-sky-50/80 border-2 border-sky-200 focus:border-sky-500 rounded-2xl px-4 py-3 text-lg font-extrabold text-slate-800 placeholder-slate-400 focus:outline-none transition"
+          />
+        </div>
+
+        <div>
+          <span class="block text-sm font-extrabold text-slate-700 mb-2">
+            2. Pick your character!
+          </span>
+          <div id="avatarGrid" class="grid grid-cols-4 gap-2.5">
+            <button type="button" data-avatar="🐶" class="avatar-btn chunky-btn selected py-2.5 rounded-2xl bg-slate-50 border-2 border-slate-200 text-3xl flex items-center justify-center">🐶</button>
+            <button type="button" data-avatar="🐱" class="avatar-btn chunky-btn py-2.5 rounded-2xl bg-slate-50 border-2 border-slate-200 text-3xl flex items-center justify-center">🐱</button>
+            <button type="button" data-avatar="🦊" class="avatar-btn chunky-btn py-2.5 rounded-2xl bg-slate-50 border-2 border-slate-200 text-3xl flex items-center justify-center">🦊</button>
+            <button type="button" data-avatar="🐼" class="avatar-btn chunky-btn py-2.5 rounded-2xl bg-slate-50 border-2 border-slate-200 text-3xl flex items-center justify-center">🐼</button>
+            <button type="button" data-avatar="🦁" class="avatar-btn chunky-btn py-2.5 rounded-2xl bg-slate-50 border-2 border-slate-200 text-3xl flex items-center justify-center">🦁</button>
+            <button type="button" data-avatar="🐸" class="avatar-btn chunky-btn py-2.5 rounded-2xl bg-slate-50 border-2 border-slate-200 text-3xl flex items-center justify-center">🐸</button>
+            <button type="button" data-avatar="🦄" class="avatar-btn chunky-btn py-2.5 rounded-2xl bg-slate-50 border-2 border-slate-200 text-3xl flex items-center justify-center">🦄</button>
+            <button type="button" data-avatar="🦖" class="avatar-btn chunky-btn py-2.5 rounded-2xl bg-slate-50 border-2 border-slate-200 text-3xl flex items-center justify-center">🦖</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Two Clear Choices: Host vs Join -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- Host a Game -->
+        <div class="kid-card rounded-3xl p-5 flex flex-col justify-between gap-3.5 border-amber-200">
+          <div class="text-center">
+            <div class="text-4xl mb-1">👑</div>
+            <h2 class="text-xl font-bold text-slate-800">Host a Game</h2>
+            <p class="text-xs font-bold text-slate-500 mt-1">
+              Pick a game and run the party!
+            </p>
+          </div>
+          <!-- 2-Game Picker -->
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              id="pickRouletteBtn"
+              data-game-pick="roulette"
+              class="game-pick-btn selected chunky-btn py-2.5 px-2 rounded-2xl bg-slate-50 border-2 border-slate-200 font-extrabold text-xs text-slate-700 flex flex-col items-center gap-0.5"
+            >
+              <span class="text-2xl">🎡</span>
+              <span>Roulette</span>
+            </button>
+            <button
+              type="button"
+              id="pickDiceBtn"
+              data-game-pick="dice"
+              class="game-pick-btn chunky-btn py-2.5 px-2 rounded-2xl bg-slate-50 border-2 border-slate-200 font-extrabold text-xs text-slate-700 flex flex-col items-center gap-0.5"
+            >
+              <span class="text-2xl">🎲</span>
+              <span>Triple Dice</span>
+            </button>
+          </div>
+          <button
+            id="createRoomBtn"
+            type="button"
+            disabled
+            class="chunky-btn w-full py-3.5 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 text-white font-black text-base shadow-md border-b-4 border-orange-600"
+          >
+            Host a Game
+          </button>
+        </div>
+
+        <!-- Join a Game -->
+        <div class="kid-card rounded-3xl p-5 flex flex-col justify-between gap-3 border-sky-200">
+          <div class="text-center">
+            <div class="text-4xl mb-1">🎟️</div>
+            <h2 class="text-xl font-bold text-slate-800">Join a Game</h2>
+            <p class="text-xs font-bold text-slate-500 mt-1">
+              Enter the 4-letter Room Code!
+            </p>
+          </div>
+          <div class="flex flex-col gap-2.5">
+            <input
+              id="joinCodeInput"
+              type="text"
+              maxlength="4"
+              placeholder="CODE"
+              class="w-full bg-indigo-50 border-2 border-indigo-200 focus:border-indigo-500 rounded-2xl px-3 py-2.5 text-center text-xl font-black tracking-[0.25em] uppercase text-slate-800 placeholder-indigo-300 focus:outline-none transition"
+            />
+            <button
+              id="joinRoomBtn"
+              type="button"
+              disabled
+              class="chunky-btn w-full py-3.5 rounded-2xl bg-gradient-to-b from-indigo-500 to-blue-600 text-white font-black text-base shadow-md border-b-4 border-blue-700"
+            >
+              Join a Game
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Connection Status -->
+      <div class="text-center text-xs font-bold text-slate-500 flex items-center justify-center flex-wrap gap-2">
+        <span id="authStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="authStatusText">Getting the party ready...</span>
+        <button
+          id="bootRetryBtn"
+          type="button"
+          onclick="window.location.reload()"
+          class="hidden px-3 py-1 rounded-full bg-amber-500 text-white font-black text-xs shadow"
+        >
+          🔄 Reload
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 2: KID-FRIENDLY LIVE GAME ROOM                                 -->
+  <!-- =================================================================== -->
+  <div id="gameView" class="hidden max-w-5xl mx-auto px-3 sm:px-5 py-4 flex flex-col gap-4">
+
+    <!-- Top Bar: Room Code, Copy, Leave, Coins (Players only), Sync, Sound, Music, Settings (Host only) -->
+    <header class="kid-card rounded-3xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2">
+        <button
+          id="leaveRoomBtn"
+          type="button"
+          class="chunky-btn px-3 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-sm border-b-2 border-slate-300"
+        >
+          ← Leave
+        </button>
+
+        <div class="flex items-center gap-2 bg-amber-50 border-2 border-amber-200 rounded-2xl px-3 py-1.5">
+          <span class="text-xs font-extrabold text-amber-700 uppercase">Code:</span>
+          <span id="roomCodeDisplay" class="text-lg sm:text-xl font-black tracking-widest text-amber-600">----</span>
+          <button
+            id="copyCodeBtn"
+            type="button"
+            class="chunky-btn px-2.5 py-1 rounded-xl bg-amber-400 hover:bg-amber-500 text-white text-xs font-black"
+          >
+            Copy
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center flex-wrap gap-2">
+        <!-- Player Balance (Visible ONLY to Players) -->
+        <div id="playerCoinsArea" class="hidden items-center gap-2">
+          <div class="flex items-center gap-1.5 bg-emerald-50 border-2 border-emerald-200 rounded-2xl px-3.5 py-1.5">
+            <span class="text-lg">🪙</span>
+            <span id="balanceDisplay" class="text-lg font-black text-emerald-700 tabular-nums">1,000</span>
+          </div>
+        </div>
+
+        <!-- Live Connection Status & 1-Tap Sync Button -->
+        <button
+          id="syncRoomBtn"
+          type="button"
+          title="Tap if screen feels out of sync"
+          class="chunky-btn px-3 py-2 rounded-2xl bg-emerald-50 border-2 border-emerald-200 text-slate-800 font-extrabold text-xs sm:text-sm flex items-center gap-1.5"
+        >
+          <span id="netStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+          <span id="netStatusText">Live</span>
+          <span>🔄</span>
+        </button>
+
+        <!-- Sound Toggle -->
+        <button
+          id="soundToggleBtn"
+          type="button"
+          aria-label="Toggle Sound"
+          class="chunky-btn px-3 py-2 rounded-2xl bg-sky-100 border-2 border-sky-200 text-slate-800 font-extrabold text-sm flex items-center gap-1"
+        >
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel" class="hidden sm:inline">Sound On</span>
+        </button>
+
+        <!-- Music Toggle -->
+        <button
+          id="musicToggleBtn"
+          type="button"
+          aria-label="Toggle Music"
+          class="chunky-btn px-3 py-2 rounded-2xl bg-pink-100 border-2 border-pink-200 text-slate-800 font-extrabold text-sm flex items-center gap-1"
+        >
+          <span id="musicIcon">🎵</span>
+          <span id="musicLabel" class="hidden sm:inline">Music On</span>
+        </button>
+
+        <!-- Host Settings Button (Visible ONLY to Host) -->
+        <button
+          id="openSettingsBtn"
+          type="button"
+          class="hidden chunky-btn px-3.5 py-2 rounded-2xl bg-indigo-500 text-white font-extrabold text-sm border-b-4 border-indigo-700 items-center gap-1.5"
+        >
+          <span>⚙️</span>
+          <span>Settings</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Big Clear Status Banner -->
+    <div
+      id="statusBanner"
+      class="kid-card rounded-3xl px-5 py-3.5 text-center transition-all duration-300 border-2 border-sky-200 bg-white/95"
+    >
+      <h2 id="statusTitle" class="text-2xl sm:text-3xl font-bold text-slate-800">
+        Place Your Bets!
+      </h2>
+      <p id="statusSubtitle" class="text-sm sm:text-base font-bold text-slate-500 mt-0.5">
+        Pick a color, number, or safe bet below!
+      </p>
+    </div>
+
+    <!-- Main Two-Column Layout -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Left Column: Stage (Roulette Wheel OR Triple Dice Dome), Host Controls, Emoji Reactions -->
+      <section class="lg:col-span-5 flex flex-col gap-4">
+        <!-- ROULETTE STAGE -->
+        <div id="rouletteStage" class="kid-card rounded-3xl p-5 flex flex-col items-center gap-4">
+          <!-- Wheel -->
+          <div class="wheel-wrapper">
+            <div
+              id="wheelPointer"
+              class="absolute -top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none drop-shadow-md"
+            >
+              <svg width="38" height="44" viewBox="0 0 38 44" fill="none">
+                <path d="M19 42L4 11C2.6 8 4.8 4.5 8.1 4.5H29.9C33.2 4.5 35.4 8 34 11L19 42Z" fill="#FACC15" stroke="#1E293B" stroke-width="3" />
+                <circle cx="19" cy="12" r="4" fill="#1E293B" />
+              </svg>
+            </div>
+            <canvas id="wheelCanvas" class="w-full h-full block rounded-full"></canvas>
+          </div>
+
+          <!-- Host-Only Big Action Buttons -->
+          <div id="hostControlsArea" class="w-full hidden flex-col gap-2.5">
+            <button
+              id="hostSpinBtn"
+              type="button"
+              class="chunky-btn w-full py-4 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 text-white font-black text-xl tracking-wide border-b-4 border-orange-700 shadow-lg"
+            >
+              🎰 SPIN WHEEL!
+            </button>
+            <button
+              id="hostNextRoundBtn"
+              type="button"
+              class="hidden chunky-btn w-full py-4 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-black text-xl tracking-wide border-b-4 border-emerald-700 shadow-lg"
+            >
+              ▶ NEXT ROUND
+            </button>
+            <button
+              id="hostRescueBtn"
+              type="button"
+              class="hidden chunky-btn w-full py-3 rounded-2xl bg-gradient-to-b from-rose-500 to-rose-600 text-white font-black text-base tracking-wide border-b-4 border-rose-800 shadow-lg"
+            >
+              ⚡ Network Slow? Finish Round Now
+            </button>
+          </div>
+
+          <!-- Black Info Pill -->
+          <div class="w-full rounded-2xl bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between text-xs sm:text-sm font-extrabold">
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full bg-black border-2 border-white inline-block"></span>
+              <span>Black 💀 = House (No Bets!)</span>
+            </div>
+            <span id="blackRateBadge" class="bg-slate-700 px-2.5 py-0.5 rounded-full text-amber-300">12%</span>
+          </div>
+        </div>
+
+        <!-- TRIPLE DICE STAGE -->
+        <div id="diceStage" class="hidden kid-card rounded-3xl p-5 flex-col items-center gap-4">
+          <!-- Chunky Glass Dice Dome -->
+          <div id="diceDome" class="dice-dome w-full rounded-3xl px-4 py-7 flex flex-col items-center justify-center gap-4">
+            <div class="flex items-center justify-center gap-3 sm:gap-4">
+              <div id="dieCube1" class="dice-cube"></div>
+              <div id="dieCube2" class="dice-cube"></div>
+              <div id="dieCube3" class="dice-cube"></div>
+            </div>
+            <div id="diceSumPill" class="px-4 py-1.5 rounded-full bg-white/15 border border-white/25 text-amber-300 font-fun font-bold text-base tracking-wide">
+              🎲 Ready to Roll!
+            </div>
+          </div>
+
+          <!-- Host-Only Dice Action Buttons -->
+          <div id="hostDiceControlsArea" class="w-full hidden flex-col gap-2.5">
+            <button
+              id="hostRollDiceBtn"
+              type="button"
+              class="chunky-btn w-full py-4 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 text-white font-black text-xl tracking-wide border-b-4 border-orange-700 shadow-lg"
+            >
+              🎲 SHAKE &amp; ROLL!
+            </button>
+            <button
+              id="hostDiceNextBtn"
+              type="button"
+              class="hidden chunky-btn w-full py-4 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-black text-xl tracking-wide border-b-4 border-emerald-700 shadow-lg"
+            >
+              ▶ NEXT ROUND
+            </button>
+            <button
+              id="hostDiceRescueBtn"
+              type="button"
+              class="hidden chunky-btn w-full py-3 rounded-2xl bg-gradient-to-b from-rose-500 to-rose-600 text-white font-black text-base tracking-wide border-b-4 border-rose-800 shadow-lg"
+            >
+              ⚡ Network Slow? Finish Round Now
+            </button>
+          </div>
+
+          <!-- Triple House Twist Pill -->
+          <div class="w-full rounded-2xl bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between gap-2 text-xs sm:text-sm font-extrabold">
+            <span id="diceRuleSummary">💀 Triples wipe Small &amp; Big!</span>
+            <span id="diceModeBadge" class="bg-slate-700 px-2.5 py-0.5 rounded-full text-amber-300 shrink-0">Casino Odds</span>
+          </div>
+        </div>
+
+        <!-- Floating Emoji Reactions -->
+        <div class="kid-card rounded-3xl px-4 py-3 flex items-center justify-between gap-2">
+          <span class="text-sm font-extrabold text-slate-600">Send Emoji:</span>
+          <div class="flex items-center gap-2">
+            <button type="button" data-react="🎉" class="chunky-btn w-12 h-12 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-200 text-2xl flex items-center justify-center">🎉</button>
+            <button type="button" data-react="🔥" class="chunky-btn w-12 h-12 rounded-2xl bg-orange-50 hover:bg-orange-100 border-2 border-orange-200 text-2xl flex items-center justify-center">🔥</button>
+            <button type="button" data-react="😱" class="chunky-btn w-12 h-12 rounded-2xl bg-sky-50 hover:bg-sky-100 border-2 border-sky-200 text-2xl flex items-center justify-center">😱</button>
+            <button type="button" data-react="😂" class="chunky-btn w-12 h-12 rounded-2xl bg-pink-50 hover:bg-pink-100 border-2 border-pink-200 text-2xl flex items-center justify-center">😂</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Chips (Players only), Betting Board, Last 10 Spins/Rolls, Scoreboard -->
+      <section class="lg:col-span-7 flex flex-col gap-4">
+
+        <!-- PLAYER-ONLY: Simple 3-Chip Selector & Clear Bets -->
+        <div id="playerChipsPanel" class="hidden kid-card rounded-3xl p-4 sm:p-5 flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-slate-700">Pick Coin Size:</h3>
+            <button
+              id="clearBetsBtn"
+              type="button"
+              class="chunky-btn px-3.5 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-extrabold text-xs sm:text-sm border-b-2 border-rose-300"
+            >
+              ✕ Clear Bets
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <button type="button" data-chip="10" class="chip-btn chunky-btn chip-selected py-3 rounded-2xl bg-gradient-to-b from-sky-400 to-sky-600 text-white font-black text-lg border-b-4 border-sky-700">
+              🪙 10
+            </button>
+            <button type="button" data-chip="50" class="chip-btn chunky-btn py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-black text-lg border-b-4 border-emerald-700">
+              🪙 50
+            </button>
+            <button type="button" data-chip="100" class="chip-btn chunky-btn py-3 rounded-2xl bg-gradient-to-b from-purple-400 to-purple-600 text-white font-black text-lg border-b-4 border-purple-700">
+              🪙 100
+            </button>
+          </div>
+        </div>
+
+        <!-- ROULETTE Betting Board (Clickable for Players, Live View-Only for Host) -->
+        <div id="rouletteBoard" class="kid-card rounded-3xl p-4 sm:p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h3 id="colorBoxesHeading" class="text-base font-bold text-slate-700">Tap a Color to Bet!</h3>
+            <span id="payoutBadge" class="text-xs font-extrabold bg-amber-100 text-amber-800 px-3 py-1 rounded-full">
+              Win 4x Coins!
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 sm:gap-4">
+            <!-- RED -->
+            <button
+              type="button"
+              data-color="red"
+              id="card-red"
+              class="chunky-btn text-left rounded-3xl p-4 bg-gradient-to-b from-red-500 to-red-600 border-b-4 border-red-800 text-white shadow-md flex flex-col justify-between min-h-[126px]"
+            >
+              <div class="flex items-center justify-between w-full">
+                <span class="font-fun text-xl sm:text-2xl font-bold">RED <span class="text-sm opacity-90">(1, 2)</span></span>
+                <span id="mybet-red" class="hidden bg-black/25 px-2.5 py-0.5 rounded-full text-sm font-black tabular-nums">🪙 0</span>
+              </div>
+              <div id="bets-red" class="mt-3 flex flex-wrap gap-1.5 min-h-[26px]"></div>
+            </button>
+
+            <!-- GREEN -->
+            <button
+              type="button"
+              data-color="green"
+              id="card-green"
+              class="chunky-btn text-left rounded-3xl p-4 bg-gradient-to-b from-emerald-500 to-emerald-600 border-b-4 border-emerald-800 text-white shadow-md flex flex-col justify-between min-h-[126px]"
+            >
+              <div class="flex items-center justify-between w-full">
+                <span class="font-fun text-xl sm:text-2xl font-bold">GREEN <span class="text-sm opacity-90">(3, 4)</span></span>
+                <span id="mybet-green" class="hidden bg-black/25 px-2.5 py-0.5 rounded-full text-sm font-black tabular-nums">🪙 0</span>
+              </div>
+              <div id="bets-green" class="mt-3 flex flex-wrap gap-1.5 min-h-[26px]"></div>
+            </button>
+
+            <!-- BLUE -->
+            <button
+              type="button"
+              data-color="blue"
+              id="card-blue"
+              class="chunky-btn text-left rounded-3xl p-4 bg-gradient-to-b from-blue-500 to-blue-600 border-b-4 border-blue-800 text-white shadow-md flex flex-col justify-between min-h-[126px]"
+            >
+              <div class="flex items-center justify-between w-full">
+                <span class="font-fun text-xl sm:text-2xl font-bold">BLUE <span class="text-sm opacity-90">(5, 6)</span></span>
+                <span id="mybet-blue" class="hidden bg-black/25 px-2.5 py-0.5 rounded-full text-sm font-black tabular-nums">🪙 0</span>
+              </div>
+              <div id="bets-blue" class="mt-3 flex flex-wrap gap-1.5 min-h-[26px]"></div>
+            </button>
+
+            <!-- WHITE -->
+            <button
+              type="button"
+              data-color="white"
+              id="card-white"
+              class="chunky-btn text-left rounded-3xl p-4 bg-gradient-to-b from-white to-slate-100 border-2 border-slate-300 border-b-4 border-b-slate-400 text-slate-800 shadow-md flex flex-col justify-between min-h-[126px]"
+            >
+              <div class="flex items-center justify-between w-full">
+                <span class="font-fun text-xl sm:text-2xl font-bold">WHITE <span class="text-sm text-slate-500">(7, 8)</span></span>
+                <span id="mybet-white" class="hidden bg-slate-200 text-slate-800 px-2.5 py-0.5 rounded-full text-sm font-black tabular-nums">🪙 0</span>
+              </div>
+              <div id="bets-white" class="mt-3 flex flex-wrap gap-1.5 min-h-[26px]"></div>
+            </button>
+          </div>
+
+          <!-- Lucky Numbers (1 to 8 — 8x Payout) -->
+          <div class="mt-2 pt-3 border-t-2 border-slate-100 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <h4 id="numberPayoutHeading" class="text-sm font-bold text-slate-700">🎯 Lucky Numbers (8x!)</h4>
+              <span id="numberPayoutBadge" class="text-xs font-extrabold bg-purple-100 text-purple-800 px-3 py-1 rounded-full">
+                Win 8x Coins!
+              </span>
+            </div>
+            <div class="grid grid-cols-4 gap-2 sm:gap-2.5">
+              <button type="button" data-color="num_1" id="card-num_1" class="chunky-btn rounded-2xl p-2.5 bg-gradient-to-b from-red-500 to-red-600 border-b-4 border-red-800 text-white shadow flex flex-col items-center justify-between min-h-[78px]">
+                <span class="font-fun text-2xl font-bold leading-none">1</span>
+                <span id="mybet-num_1" class="hidden mt-1 bg-black/25 px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums">🪙 0</span>
+                <div id="bets-num_1" class="mt-1 flex flex-wrap justify-center gap-1"></div>
+              </button>
+              <button type="button" data-color="num_2" id="card-num_2" class="chunky-btn rounded-2xl p-2.5 bg-gradient-to-b from-red-500 to-red-600 border-b-4 border-red-800 text-white shadow flex flex-col items-center justify-between min-h-[78px]">
+                <span class="font-fun text-2xl font-bold leading-none">2</span>
+                <span id="mybet-num_2" class="hidden mt-1 bg-black/25 px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums">🪙 0</span>
+                <div id="bets-num_2" class="mt-1 flex flex-wrap justify-center gap-1"></div>
+              </button>
+              <button type="button" data-color="num_3" id="card-num_3" class="chunky-btn rounded-2xl p-2.5 bg-gradient-to-b from-emerald-500 to-emerald-600 border-b-4 border-emerald-800 text-white shadow flex flex-col items-center justify-between min-h-[78px]">
+                <span class="font-fun text-2xl font-bold leading-none">3</span>
+                <span id="mybet-num_3" class="hidden mt-1 bg-black/25 px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums">🪙 0</span>
+                <div id="bets-num_3" class="mt-1 flex flex-wrap justify-center gap-1"></div>
+              </button>
+              <button type="button" data-color="num_4" id="card-num_4" class="chunky-btn rounded-2xl p-2.5 bg-gradient-to-b from-emerald-500 to-emerald-600 border-b-4 border-emerald-800 text-white shadow flex flex-col items-center justify-between min-h-[78px]">
+                <span class="font-fun text-2xl font-bold leading-none">4</span>
+                <span id="mybet-num_4" class="hidden mt-1 bg-black/25 px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums">🪙 0</span>
+                <div id="bets-num_4" class="mt-1 flex flex-wrap justify-center gap-1"></div>
+              </button>
+              <button type="button" data-color="num_5" id="card-num_5" class="chunky-btn rounded-2xl p-2.5 bg-gradient-to-b from-blue-500 to-blue-600 border-b-4 border-blue-800 text-white shadow flex flex-col items-center justify-between min-h-[78px]">
+                <span class="font-fun text-2xl font-bold leading-none">5</span>
+                <span id="mybet-num_5" class="hidden mt-1 bg-black/25 px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums">🪙 0</span>
+                <div id="bets-num_5" class="mt-1 flex flex-wrap justify-center gap-1"></div>
+              </button>
+              <button type="button" data-color="num_6" id="card-num_6" class="chunky-btn rounded-2xl p-2.5 bg-gradient-to-b from-blue-500 to-blue-600 border-b-4 border-blue-800 text-white shadow flex flex-col items-center justify-between min-h-[78px]">
+                <span class="font-fun text-2xl font-bold leading-none">6</span>
+                <span id="mybet-num_6" class="hidden mt-1 bg-black/25 px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums">🪙 0</span>
+                <div id="bets-num_6" class="mt-1 flex flex-wrap justify-center gap-1"></div>
+              </button>
+              <button type="button" data-color="num_7" id="card-num_7" class="chunky-btn rounded-2xl p-2.5 bg-gradient-to-b from-white to-slate-100 border-2 border-slate-300 border-b-4 border-b-slate-400 text-slate-800 shadow flex flex-col items-center justify-between min-h-[78px]">
+                <span class="font-fun text-2xl font-bold leading-none">7</span>
+                <span id="mybet-num_7" class="hidden mt-1 bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums">🪙 0</span>
+                <div id="bets-num_7" class="mt-1 flex flex-wrap justify-center gap-1"></div>
+              </button>
+              <button type="button" data-color="num_8" id="card-num_8" class="chunky-btn rounded-2xl p-2.5 bg-gradient-to-b from-white to-slate-100 border-2 border-slate-300 border-b-4 border-b-slate-400 text-slate-800 shadow flex flex-col items-center justify-between min-h-[78px]">
+                <span class="font-fun text-2xl font-bold leading-none">8</span>
+                <span id="mybet-num_8" class="hidden mt-1 bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums">🪙 0</span>
+                <div id="bets-num_8" class="mt-1 flex flex-wrap justify-center gap-1"></div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Safe Bets (2-Color Team Bets — 2x Payout) -->
+          <div class="mt-2 pt-3 border-t-2 border-slate-100 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <h4 id="safePayoutHeading" class="text-sm font-bold text-slate-700">🛡️ Safe Bets (2x!)</h4>
+              <span id="safePayoutBadge" class="text-xs font-extrabold bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">
+                Win 2x Coins!
+              </span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                data-color="red_white"
+                id="card-red_white"
+                style="background: linear-gradient(125deg, #ef4444 0%, #ef4444 48%, #f8fafc 52%, #f1f5f9 100%);"
+                class="chunky-btn text-left rounded-3xl p-3.5 border-2 border-slate-300 border-b-4 border-b-red-700 shadow-md flex flex-col justify-between min-h-[96px]"
+              >
+                <div class="flex items-center justify-between w-full gap-2">
+                  <span class="font-fun text-base sm:text-lg font-bold bg-white/95 text-slate-800 px-2.5 py-0.5 rounded-xl shadow-sm">
+                    🔴 RED + ⚪ WHITE
+                  </span>
+                  <span id="mybet-red_white" class="hidden bg-slate-900/80 text-white px-2.5 py-0.5 rounded-full text-xs font-black tabular-nums">🪙 0</span>
+                </div>
+                <div id="bets-red_white" class="mt-2.5 flex flex-wrap gap-1.5 min-h-[22px]"></div>
+              </button>
+
+              <button
+                type="button"
+                data-color="green_blue"
+                id="card-green_blue"
+                style="background: linear-gradient(125deg, #10b981 0%, #10b981 48%, #3b82f6 52%, #2563eb 100%);"
+                class="chunky-btn text-left rounded-3xl p-3.5 border-2 border-blue-700 border-b-4 border-b-blue-900 shadow-md flex flex-col justify-between min-h-[96px]"
+              >
+                <div class="flex items-center justify-between w-full gap-2">
+                  <span class="font-fun text-base sm:text-lg font-bold bg-white/95 text-slate-800 px-2.5 py-0.5 rounded-xl shadow-sm">
+                    🟢 GREEN + 🔵 BLUE
+                  </span>
+                  <span id="mybet-green_blue" class="hidden bg-slate-900/80 text-white px-2.5 py-0.5 rounded-full text-xs font-black tabular-nums">🪙 0</span>
+                </div>
+                <div id="bets-green_blue" class="mt-2.5 flex flex-wrap gap-1.5 min-h-[22px]"></div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TRIPLE DICE Betting Board (3 Clean Kid-Friendly Tiers) -->
+        <div id="diceBoard" class="hidden kid-card rounded-3xl p-4 sm:p-5 flex-col gap-3.5">
+          <!-- Tier 1: SMALL vs BIG -->
+          <div class="flex items-center justify-between">
+            <h3 id="diceBoardHeading" class="text-base font-bold text-slate-700">Tap a Box to Bet!</h3>
+            <span class="text-xs font-extrabold bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">
+              Small &amp; Big = 2x!
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 sm:gap-4">
+            <button
+              type="button"
+              data-dice-bet="small"
+              id="dcard-small"
+              class="chunky-btn text-left rounded-3xl p-4 bg-gradient-to-b from-sky-500 to-blue-600 border-b-4 border-blue-800 text-white shadow-md flex flex-col justify-between min-h-[120px]"
+            >
+              <div class="flex items-start justify-between w-full gap-1">
+                <div>
+                  <div class="font-fun text-xl sm:text-2xl font-bold leading-tight">🐭 SMALL</div>
+                  <div id="smallRangeLabel" class="text-xs font-extrabold text-sky-100 mt-0.5">Total 4–10 (2x)</div>
+                </div>
+                <span id="dmybet-small" class="hidden bg-black/25 px-2.5 py-0.5 rounded-full text-sm font-black tabular-nums">🪙 0</span>
+              </div>
+              <div id="dbets-small" class="mt-3 flex flex-wrap gap-1.5 min-h-[24px]"></div>
+            </button>
+
+            <button
+              type="button"
+              data-dice-bet="big"
+              id="dcard-big"
+              class="chunky-btn text-left rounded-3xl p-4 bg-gradient-to-b from-rose-500 to-red-600 border-b-4 border-red-800 text-white shadow-md flex flex-col justify-between min-h-[120px]"
+            >
+              <div class="flex items-start justify-between w-full gap-1">
+                <div>
+                  <div class="font-fun text-xl sm:text-2xl font-bold leading-tight">🐘 BIG</div>
+                  <div id="bigRangeLabel" class="text-xs font-extrabold text-rose-100 mt-0.5">Total 11–17 (2x)</div>
+                </div>
+                <span id="dmybet-big" class="hidden bg-black/25 px-2.5 py-0.5 rounded-full text-sm font-black tabular-nums">🪙 0</span>
+              </div>
+              <div id="dbets-big" class="mt-3 flex flex-wrap gap-1.5 min-h-[24px]"></div>
+            </button>
+          </div>
+
+          <!-- Tier 2: Lucky Numbers 1 to 6 -->
+          <div class="pt-3 border-t-2 border-slate-100 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-sm font-bold text-slate-700">🎯 Lucky Die (1–6)</h4>
+              <span class="text-xs font-extrabold bg-purple-100 text-purple-800 px-2.5 py-1 rounded-full">
+                1 die = 2x • 2 = 3x • 3 = 4x
+              </span>
+            </div>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              <button type="button" data-dice-bet="d_1" id="dcard-d_1" class="chunky-btn rounded-2xl p-2.5 bg-gradient-to-b from-white to-slate-100 border-2 border-slate-300 border-b-4 border-b-slate-400 text-slate-800 shadow flex flex-col items-center justify-between min-h-[84px]">
+                <span class="font-fun text-2xl font-bold leading-none">⚀ 1</span>
+                <span id="dmybet-d_1" class="hidden mt-1 bg-slate-800 text-white px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums">🪙 0</span>
+                <div id="dbets-d_1" class="mt-1 flex flex-wrap justify-center gap-1"></div>
+              </button>
+              <button type="button" data-dice-bet="d_2" id="dcard-d_2" class="chunky-btn rounded-2xl p-2.5 bg-gradient-to-b from-white to-slate-100 border-2 border-slate-300 border-b-4 border-b-slate-400 text-slate-800 shadow flex flex-col items-center justify-between min-h-[84px]">
+                <span class="font-fun text-2xl font-bold leading-none">⚁ 2</span>
+                <span id="dmybet-d_2" class="hidden mt-1 bg-slate-800 text-white px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums">🪙 0</span>
+                <div id="dbets-d_2" class="mt-1 flex flex-wrap justify-center gap-1"></div>
+              </button>
+              <button type="button" data-dice-bet="d_3" id="dcard-d_3" class="chunky-btn rounded-2xl p-2.5 bg-gradient-to-b from-white to-slate-100 border-2 border-slate-300 border-b-4 border-b-slate-400 text-slate-800 shadow flex flex-col items-center justify-between min-h-[84px]">
+                <span class="font-fun text-2xl font-bold leading-none">⚂ 3</span>
+                <span id="dmybet-d_3" class="hidden mt-1 bg-slate-800 text-white px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums">🪙 0</span>
+                <div id="dbets-d_3" class="mt-1 flex flex-wrap justify-center gap-1"></div>
+              </button>
+              <button type="button" data-dice-bet="d_4" id="dcard-d_4" class="chunky-btn rounded-2xl p-2.5 bg-gradient-to-b from-white to-slate-100 border-2 border-slate-300 border-b-4 border-b-slate-400 text-slate-800 shadow flex flex-col items-center justify-between min-h-[84px]">
+                <span class="font-fun text-2xl font-bold leading-none">⚃ 4</span>
+                <span id="dmybet-d_4" class="hidden mt-1 bg-slate-800 text-white px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums">🪙 0</span>
+                <div id="dbets-d_4" class="mt-1 flex flex-wrap justify-center gap-1"></div>
+              </button>
+              <button type="button" data-dice-bet="d_5" id="dcard-d_5" class="chunky-btn rounded-2xl p-2.5 bg-gradient-to-b from-white to-slate-100 border-2 border-slate-300 border-b-4 border-b-slate-400 text-slate-800 shadow flex flex-col items-center justify-between min-h-[84px]">
+                <span class="font-fun text-2xl font-bold leading-none">⚄ 5</span>
+                <span id="dmybet-d_5" class="hidden mt-1 bg-slate-800 text-white px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums">🪙 0</span>
+                <div id="dbets-d_5" class="mt-1 flex flex-wrap justify-center gap-1"></div>
+              </button>
+              <button type="button" data-dice-bet="d_6" id="dcard-d_6" class="chunky-btn rounded-2xl p-2.5 bg-gradient-to-b from-white to-slate-100 border-2 border-slate-300 border-b-4 border-b-slate-400 text-slate-800 shadow flex flex-col items-center justify-between min-h-[84px]">
+                <span class="font-fun text-2xl font-bold leading-none">⚅ 6</span>
+                <span id="dmybet-d_6" class="hidden mt-1 bg-slate-800 text-white px-2 py-0.5 rounded-full text-[11px] font-black tabular-nums">🪙 0</span>
+                <div id="dbets-d_6" class="mt-1 flex flex-wrap justify-center gap-1"></div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Tier 3: ANY TRIPLE JACKPOT -->
+          <div class="pt-3 border-t-2 border-slate-100">
+            <button
+              type="button"
+              data-dice-bet="triple"
+              id="dcard-triple"
+              class="chunky-btn w-full text-left rounded-3xl p-4 bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 border-b-4 border-amber-700 text-slate-900 shadow-md flex flex-col justify-between min-h-[90px]"
+            >
+              <div class="flex items-center justify-between w-full gap-2">
+                <div>
+                  <div class="font-fun text-lg sm:text-xl font-bold">💥 ANY TRIPLE JACKPOT!</div>
+                  <div id="triplePayoutLabel" class="text-xs font-extrabold text-amber-950/80">1-1-1 to 6-6-6 • Win 30x Coins!</div>
+                </div>
+                <span id="dmybet-triple" class="hidden bg-slate-900 text-amber-300 px-3 py-1 rounded-full text-sm font-black tabular-nums">🪙 0</span>
+              </div>
+              <div id="dbets-triple" class="mt-2.5 flex flex-wrap gap-1.5 min-h-[22px]"></div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Last 10 Spins / Rolls -->
+        <div class="kid-card rounded-3xl p-4 flex flex-col gap-2.5">
+          <h3 id="historyHeading" class="text-sm font-bold text-slate-600">Last 10 Spins</h3>
+          <div id="historyStrip" class="flex items-center flex-wrap gap-2 min-h-[32px]">
+            <span class="text-xs font-bold text-slate-400">No spins yet!</span>
+          </div>
+        </div>
+
+        <!-- Players Scoreboard (Host shown separately, NOT in scoreboard) -->
+        <div class="kid-card rounded-3xl p-4 sm:p-5 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-slate-700">🏆 Players Scoreboard</h3>
+            <div class="flex items-center flex-wrap gap-2">
+              <button
+                id="hostGiveAllBtn"
+                type="button"
+                class="hidden chunky-btn px-3 py-1 rounded-full bg-emerald-500 text-white font-black text-xs border-b-2 border-emerald-700"
+              >
+                🎁 Give Everyone +500
+              </button>
+              <span id="hostNameBadge" class="text-xs font-extrabold bg-purple-100 text-purple-700 px-3 py-1 rounded-full">
+                👑 Host: —
+              </span>
+            </div>
+          </div>
+
+          <!-- Live House Bank Banner ("The House Always Wins") -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-slate-900 text-white border-2 border-slate-700 shadow-sm">
+            <div class="flex items-center gap-2.5">
+              <span class="text-2xl">🏦</span>
+              <div>
+                <div class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
+                  <span>The House</span>
+                  <span id="houseBankBadge" class="text-xs font-black bg-slate-700 text-amber-300 px-2 py-0.5 rounded-full">Black 💀</span>
+                </div>
+                <div id="houseBankSubtext" class="text-xs font-bold text-slate-400">
+                  Spins: 0 • Waiting for bets...
+                </div>
+              </div>
+            </div>
+            <span id="houseBankAmount" class="font-black text-base px-3.5 py-1 rounded-full bg-slate-700 text-slate-200 tabular-nums">
+              🪙 0
+            </span>
+          </div>
+
+          <div id="scoreboardList" class="flex flex-col gap-2">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+      </section>
+    </main>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- HOST-ONLY ROULETTE SETTINGS MODAL                                   -->
+  <!-- =================================================================== -->
+  <div
+    id="settingsModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="kid-card w-full max-w-md rounded-3xl p-5 sm:p-6 bg-white animate-fade-in">
+      <div class="flex items-center justify-between pb-3 border-b-2 border-slate-100">
+        <div>
+          <h2 class="text-xl font-bold text-slate-800">⚙️ Host Settings</h2>
+          <p class="text-xs font-bold text-slate-500">Wheel slices resize live to match your %!</p>
+        </div>
+        <button id="closeSettingsBtn" type="button" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 font-black text-slate-600">✕</button>
+      </div>
+
+      <form id="settingsForm" class="mt-4 flex flex-col gap-3">
+        <div class="grid grid-cols-12 gap-2 text-xs font-extrabold text-slate-500 px-1">
+          <div class="col-span-4">Color</div>
+          <div class="col-span-4 text-center">Win Rate %</div>
+          <div class="col-span-4 text-center">Payout (x)</div>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2 items-center bg-red-50 p-2 rounded-2xl">
+          <div class="col-span-4 font-extrabold text-sm text-red-700 flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full bg-red-500"></span> Red
+          </div>
+          <div class="col-span-4"><input id="rate-red" type="number" min="0" max="100" step="1" class="w-full bg-white border-2 border-red-200 rounded-xl py-1 text-center font-black text-slate-800" /></div>
+          <div class="col-span-4"><input id="payout-red" type="number" min="1.1" max="50" step="0.1" class="w-full bg-white border-2 border-red-200 rounded-xl py-1 text-center font-black text-amber-600" /></div>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2 items-center bg-emerald-50 p-2 rounded-2xl">
+          <div class="col-span-4 font-extrabold text-sm text-emerald-700 flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full bg-emerald-500"></span> Green
+          </div>
+          <div class="col-span-4"><input id="rate-green" type="number" min="0" max="100" step="1" class="w-full bg-white border-2 border-emerald-200 rounded-xl py-1 text-center font-black text-slate-800" /></div>
+          <div class="col-span-4"><input id="payout-green" type="number" min="1.1" max="50" step="0.1" class="w-full bg-white border-2 border-emerald-200 rounded-xl py-1 text-center font-black text-amber-600" /></div>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2 items-center bg-blue-50 p-2 rounded-2xl">
+          <div class="col-span-4 font-extrabold text-sm text-blue-700 flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full bg-blue-500"></span> Blue
+          </div>
+          <div class="col-span-4"><input id="rate-blue" type="number" min="0" max="100" step="1" class="w-full bg-white border-2 border-blue-200 rounded-xl py-1 text-center font-black text-slate-800" /></div>
+          <div class="col-span-4"><input id="payout-blue" type="number" min="1.1" max="50" step="0.1" class="w-full bg-white border-2 border-blue-200 rounded-xl py-1 text-center font-black text-amber-600" /></div>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2 items-center bg-slate-100 p-2 rounded-2xl">
+          <div class="col-span-4 font-extrabold text-sm text-slate-700 flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full bg-white border-2 border-slate-400"></span> White
+          </div>
+          <div class="col-span-4"><input id="rate-white" type="number" min="0" max="100" step="1" class="w-full bg-white border-2 border-slate-300 rounded-xl py-1 text-center font-black text-slate-800" /></div>
+          <div class="col-span-4"><input id="payout-white" type="number" min="1.1" max="50" step="0.1" class="w-full bg-white border-2 border-slate-300 rounded-xl py-1 text-center font-black text-amber-600" /></div>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2 items-center bg-slate-800 text-white p-2.5 rounded-2xl">
+          <div class="col-span-4 font-extrabold text-sm flex items-center gap-2">
+            <span class="w-3.5 h-3.5 rounded-full bg-black border-2 border-white"></span> Black
+          </div>
+          <div class="col-span-4 text-center">
+            <span id="rate-black-preview" class="font-black text-amber-300">12%</span>
+          </div>
+          <div class="col-span-4 text-center text-xs font-bold text-slate-400">House</div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <div class="bg-emerald-50 border border-emerald-200 p-2.5 rounded-2xl flex flex-col gap-1">
+            <label for="payout-safe" class="text-xs font-extrabold text-emerald-800">🛡️ Safe Bet (x)</label>
+            <input id="payout-safe" type="number" min="1.1" max="20" step="0.1" class="w-full bg-white border-2 border-emerald-200 rounded-xl py-1 text-center font-black text-emerald-700" />
+          </div>
+          <div class="bg-purple-50 border border-purple-200 p-2.5 rounded-2xl flex flex-col gap-1">
+            <label for="payout-number" class="text-xs font-extrabold text-purple-800">🎯 Lucky Number (x)</label>
+            <input id="payout-number" type="number" min="1.1" max="50" step="0.1" class="w-full bg-white border-2 border-purple-200 rounded-xl py-1 text-center font-black text-purple-700" />
+          </div>
+        </div>
+
+        <div id="settingsError" class="hidden text-xs font-extrabold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
+
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button id="resetDefaultsBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-600">
+            Reset (12% Black)
+          </button>
+          <button type="submit" class="chunky-btn px-5 py-2.5 rounded-2xl bg-indigo-500 text-white font-black text-sm border-b-4 border-indigo-700">
+            Save Settings
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- HOST-ONLY TRIPLE DICE SETTINGS MODAL                                -->
+  <!-- =================================================================== -->
+  <div
+    id="diceSettingsModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="kid-card w-full max-w-md rounded-3xl p-5 sm:p-6 bg-white animate-fade-in">
+      <div class="flex items-center justify-between pb-3 border-b-2 border-slate-100">
+        <div>
+          <h2 class="text-xl font-bold text-slate-800">🎲 Triple Dice Settings</h2>
+          <p class="text-xs font-bold text-slate-500">Adjust House difficulty &amp; Jackpot payout</p>
+        </div>
+        <button id="closeDiceSettingsBtn" type="button" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 font-black text-slate-600">✕</button>
+      </div>
+
+      <form id="diceSettingsForm" class="mt-4 flex flex-col gap-4">
+        <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3.5 flex items-start justify-between gap-3">
+          <div>
+            <div class="font-extrabold text-sm text-slate-800">😈 Greedy House Mode</div>
+            <p class="text-xs font-bold text-slate-500 mt-0.5">
+              When ON, Totals <strong>10 &amp; 11</strong> (plus Triples) also go to The House—making the House overtake players much faster!
+            </p>
+          </div>
+          <input id="diceGreedyToggle" type="checkbox" class="w-6 h-6 accent-amber-500 mt-1 cursor-pointer" />
+        </div>
+
+        <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <label for="diceTriplePayoutInput" class="font-extrabold text-sm text-amber-900">💥 Any Triple Jackpot (x)</label>
+            <p class="text-xs font-bold text-amber-700">Default is 30x (16.7% House Edge)</p>
+          </div>
+          <input id="diceTriplePayoutInput" type="number" min="10" max="50" step="1" class="w-20 bg-white border-2 border-amber-300 rounded-xl py-1.5 text-center font-black text-slate-800" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="submit" class="chunky-btn px-5 py-2.5 rounded-2xl bg-indigo-500 text-white font-black text-sm border-b-4 border-indigo-700">
+            Save Dice Settings
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- APPLICATION LOGIC                                                   -->
+  <!-- =================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      updateDoc,
+      onSnapshot,
+      increment
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /* =====================================================================
+     * 1. FIREBASE SETUP (roulette-prima)
+     * ===================================================================== */
+    const firebaseConfig = {
+      apiKey: "AIzaSyCFeqzMyt9Qli5y3Bs_IEw1C7AaYhdy6Vo",
+      authDomain: "roulette-prima.firebaseapp.com",
+      projectId: "roulette-prima",
+      storageBucket: "roulette-prima.firebasestorage.app",
+      messagingSenderId: "253065939457",
+      appId: "1:253065939457:web:9e51c485999d0743b84e00"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    /* =====================================================================
+     * 2. GAME CONSTANTS & STATE
+     * ===================================================================== */
+    const DEFAULT_COINS = 1000;
+    const AVATARS = ['🐶', '🐱', '🦊', '🐼', '🦁', '🐸', '🦄', '🦖'];
+    const BETTABLE_COLORS = ['red', 'green', 'blue', 'white'];
+    const SAFE_BETS = ['red_white', 'green_blue'];
+    const SAFE_BET_MAP = {
+      red_white: ['red', 'white'],
+      green_blue: ['green', 'blue']
+    };
+    const NUMBER_KEYS = ['num_1', 'num_2', 'num_3', 'num_4', 'num_5', 'num_6', 'num_7', 'num_8'];
+    const ALL_BET_KEYS = [...BETTABLE_COLORS, ...NUMBER_KEYS, ...SAFE_BETS];
+    const DICE_BET_KEYS = ['small', 'big', 'd_1', 'd_2', 'd_3', 'd_4', 'd_5', 'd_6', 'triple'];
+
+    const DEFAULT_CONFIG = {
+      rates: { red: 22, green: 22, blue: 22, white: 22, black: 12 },
+      payouts: { red: 4, green: 4, blue: 4, white: 4, safe: 2, number: 8 }
+    };
+    const DICE_DEFAULT_CONFIG = {
+      greedyMode: false,
+      triplePayout: 30
+    };
+
+    // 10 slices alternating colors nicely with Black opposite each other
+    const WHEEL_SLICES = [
+      { color: 'red', number: 1, label: '1' },
+      { color: 'green', number: 3, label: '3' },
+      { color: 'blue', number: 5, label: '5' },
+      { color: 'white', number: 7, label: '7' },
+      { color: 'black', number: null, label: '💀' },
+      { color: 'red', number: 2, label: '2' },
+      { color: 'green', number: 4, label: '4' },
+      { color: 'blue', number: 6, label: '6' },
+      { color: 'white', number: 8, label: '8' },
+      { color: 'black', number: null, label: '💀' }
+    ];
+
+    const COLOR_META = {
+      red: { label: 'RED', emoji: '🔴', fill: '#ef4444', text: '#ffffff', circleClass: 'bg-red-500 border-red-700 text-white' },
+      green: { label: 'GREEN', emoji: '🟢', fill: '#10b981', text: '#ffffff', circleClass: 'bg-emerald-500 border-emerald-700 text-white' },
+      blue: { label: 'BLUE', emoji: '🔵', fill: '#3b82f6', text: '#ffffff', circleClass: 'bg-blue-500 border-blue-700 text-white' },
+      white: { label: 'WHITE', emoji: '⚪', fill: '#f8fafc', text: '#1e293b', circleClass: 'bg-white border-slate-400 text-slate-800' },
+      black: { label: 'BLACK', emoji: '⚫', fill: '#0f172a', text: '#facc15', circleClass: 'bg-slate-900 border-slate-700 text-amber-300' }
+    };
+
+    const STORAGE_PROFILE_KEY = 'sleepover_party_profile_v1';
+    const STORAGE_SESSION_KEY = 'sleepover_party_active_room_v1';
+    const STORAGE_GUEST_UID_KEY = 'sleepover_party_guest_uid_v1';
+
+    const client = {
+      user: null,
+      selectedAvatar: AVATARS[0],
+      selectedChip: 10,
+      selectedGameType: 'roulette',
+      soundEnabled: true,
+      musicEnabled: true,
+      musicTimer: null,
+      musicStep: 0,
+      roomCode: null,
+      roomData: null,
+      unsubscribeRoom: null,
+      currentRotation: 0,
+      isAnimatingSpin: false,
+      lastAnimatedSpinId: null,
+      finalizingSpinId: null,
+      isClearingBets: false,
+      pendingBetDeltas: {},
+      pendingBalanceDelta: 0,
+      betFlushTimer: null,
+      isFlushingBets: false,
+      hostSpinWatchdog: null,
+      resyncInFlight: false,
+      lastReactionId: null,
+      lastGiftId: null,
+      animationFrameId: null,
+      spinFallbackTimer: null,
+      pointerTickTimer: null,
+      diceAnimTimers: [],
+      diceRollInterval: null,
+      lastTickSoundAt: 0,
+      lastWheelWidth: 0,
+      lastWheelRatesSig: '',
+      lastHistorySig: '',
+      lastScoreboardSig: '',
+      lastBoardSig: '',
+      betCardRefs: {},
+      diceCardRefs: {}
+    };
+
+    // Crisp SVG pip renderer for chunky 3D-styled dice cubes
+    function renderDieSvg(face) {
+      const pipsMap = {
+        1: [[50, 50]],
+        2: [[26, 26], [74, 74]],
+        3: [[26, 26], [50, 50], [74, 74]],
+        4: [[26, 26], [74, 26], [26, 74], [74, 74]],
+        5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]],
+        6: [[26, 24], [74, 24], [26, 50], [74, 50], [26, 76], [74, 76]]
+      };
+      const pts = pipsMap[face] || pipsMap[1];
+      const fill = (face === 1 || face === 4) ? '#ef4444' : '#1e293b';
+      const r = face === 1 ? 13 : 9.5;
+      const circles = pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" />`).join('');
+      return `<svg viewBox="0 0 100 100" class="w-4/5 h-4/5">${circles}</svg>`;
+    }
+
+    function isDiceGame() {
+      return Boolean(client.roomData && client.roomData.gameType === 'dice');
+    }
+
+    function isHost() {
+      return Boolean(client.user && client.roomData && client.roomData.hostId === client.user.uid);
+    }
+
+    function getRoomRef(code) {
+      return doc(db, 'rooms', code);
+    }
+
+    /* =====================================================================
+     * 3. DOM ELEMENTS
+     * ===================================================================== */
+    const el = {
+      lobbyView: document.getElementById('lobbyView'),
+      gameView: document.getElementById('gameView'),
+      nicknameInput: document.getElementById('nicknameInput'),
+      avatarGrid: document.getElementById('avatarGrid'),
+      pickRouletteBtn: document.getElementById('pickRouletteBtn'),
+      pickDiceBtn: document.getElementById('pickDiceBtn'),
+      createRoomBtn: document.getElementById('createRoomBtn'),
+      joinCodeInput: document.getElementById('joinCodeInput'),
+      joinRoomBtn: document.getElementById('joinRoomBtn'),
+      authStatusDot: document.getElementById('authStatusDot'),
+      authStatusText: document.getElementById('authStatusText'),
+
+      leaveRoomBtn: document.getElementById('leaveRoomBtn'),
+      roomCodeDisplay: document.getElementById('roomCodeDisplay'),
+      copyCodeBtn: document.getElementById('copyCodeBtn'),
+      playerCoinsArea: document.getElementById('playerCoinsArea'),
+      balanceDisplay: document.getElementById('balanceDisplay'),
+      syncRoomBtn: document.getElementById('syncRoomBtn'),
+      netStatusDot: document.getElementById('netStatusDot'),
+      netStatusText: document.getElementById('netStatusText'),
+      soundToggleBtn: document.getElementById('soundToggleBtn'),
+      soundIcon: document.getElementById('soundIcon'),
+      soundLabel: document.getElementById('soundLabel'),
+      musicToggleBtn: document.getElementById('musicToggleBtn'),
+      musicIcon: document.getElementById('musicIcon'),
+      musicLabel: document.getElementById('musicLabel'),
+      openSettingsBtn: document.getElementById('openSettingsBtn'),
+
+      statusBanner: document.getElementById('statusBanner'),
+      statusTitle: document.getElementById('statusTitle'),
+      statusSubtitle: document.getElementById('statusSubtitle'),
+
+      rouletteStage: document.getElementById('rouletteStage'),
+      diceStage: document.getElementById('diceStage'),
+      rouletteBoard: document.getElementById('rouletteBoard'),
+      diceBoard: document.getElementById('diceBoard'),
+
+      wheelCanvas: document.getElementById('wheelCanvas'),
+      wheelPointer: document.getElementById('wheelPointer'),
+      hostControlsArea: document.getElementById('hostControlsArea'),
+      hostSpinBtn: document.getElementById('hostSpinBtn'),
+      hostNextRoundBtn: document.getElementById('hostNextRoundBtn'),
+      hostRescueBtn: document.getElementById('hostRescueBtn'),
+      blackRateBadge: document.getElementById('blackRateBadge'),
+
+      dieCubes: [
+        document.getElementById('dieCube1'),
+        document.getElementById('dieCube2'),
+        document.getElementById('dieCube3')
+      ],
+      diceSumPill: document.getElementById('diceSumPill'),
+      hostDiceControlsArea: document.getElementById('hostDiceControlsArea'),
+      hostRollDiceBtn: document.getElementById('hostRollDiceBtn'),
+      hostDiceNextBtn: document.getElementById('hostDiceNextBtn'),
+      hostDiceRescueBtn: document.getElementById('hostDiceRescueBtn'),
+      diceRuleSummary: document.getElementById('diceRuleSummary'),
+      diceModeBadge: document.getElementById('diceModeBadge'),
+      diceBoardHeading: document.getElementById('diceBoardHeading'),
+      smallRangeLabel: document.getElementById('smallRangeLabel'),
+      bigRangeLabel: document.getElementById('bigRangeLabel'),
+      triplePayoutLabel: document.getElementById('triplePayoutLabel'),
+
+      playerChipsPanel: document.getElementById('playerChipsPanel'),
+      clearBetsBtn: document.getElementById('clearBetsBtn'),
+      colorBoxesHeading: document.getElementById('colorBoxesHeading'),
+      payoutBadge: document.getElementById('payoutBadge'),
+      numberPayoutHeading: document.getElementById('numberPayoutHeading'),
+      numberPayoutBadge: document.getElementById('numberPayoutBadge'),
+      safePayoutHeading: document.getElementById('safePayoutHeading'),
+      safePayoutBadge: document.getElementById('safePayoutBadge'),
+      historyHeading: document.getElementById('historyHeading'),
+      historyStrip: document.getElementById('historyStrip'),
+      hostGiveAllBtn: document.getElementById('hostGiveAllBtn'),
+      hostNameBadge: document.getElementById('hostNameBadge'),
+      houseBankBadge: document.getElementById('houseBankBadge'),
+      houseBankAmount: document.getElementById('houseBankAmount'),
+      houseBankSubtext: document.getElementById('houseBankSubtext'),
+      scoreboardList: document.getElementById('scoreboardList'),
+
+      settingsModal: document.getElementById('settingsModal'),
+      closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+      settingsForm: document.getElementById('settingsForm'),
+      rateBlackPreview: document.getElementById('rate-black-preview'),
+      settingsError: document.getElementById('settingsError'),
+      resetDefaultsBtn: document.getElementById('resetDefaultsBtn'),
+
+      diceSettingsModal: document.getElementById('diceSettingsModal'),
+      closeDiceSettingsBtn: document.getElementById('closeDiceSettingsBtn'),
+      diceSettingsForm: document.getElementById('diceSettingsForm'),
+      diceGreedyToggle: document.getElementById('diceGreedyToggle'),
+      diceTriplePayoutInput: document.getElementById('diceTriplePayoutInput'),
+
+      toastContainer: document.getElementById('toastContainer'),
+      reactionOverlay: document.getElementById('reactionOverlay')
+    };
+
+    /* =====================================================================
+     * 4. WEB AUDIO SOUND EFFECTS & PARTY MUSIC (Synthesized — Zero Files)
+     * ===================================================================== */
+    let audioCtx = null;
+
+    function getAudioCtx(forceForMusic = false) {
+      if (!forceForMusic && !client.soundEnabled) return null;
+      if (forceForMusic && !client.musicEnabled) return null;
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type = 'sine', volume = 0.12, delay = 0, forMusic = false) {
+      const ctx = getAudioCtx(forMusic);
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(volume, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.onended = () => {
+          try {
+            osc.disconnect();
+            gain.disconnect();
+          } catch (_) {}
+        };
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + duration);
+      } catch (_) {}
+    }
+
+    const PARTY_MELODY = [
+      523.25, 0, 659.25, 783.99,
+      659.25, 0, 587.33, 659.25,
+      523.25, 0, 659.25, 783.99,
+      880.00, 783.99, 659.25, 0
+    ];
+    const PARTY_BASS = [
+      130.81, 0, 196.00, 0,
+      146.83, 0, 196.00, 0,
+      130.81, 0, 196.00, 0,
+      174.61, 0, 196.00, 0
+    ];
+
+    function startBackgroundMusic() {
+      if (!client.musicEnabled || client.musicTimer || document.hidden) return;
+      const ctx = getAudioCtx(true);
+      if (!ctx) return;
+
+      client.musicTimer = setInterval(() => {
+        if (!client.musicEnabled || document.hidden) return;
+        if (audioCtx && audioCtx.state === 'suspended') return;
+
+        const duck = client.isAnimatingSpin ? 0.45 : 1;
+        const idx = client.musicStep % PARTY_MELODY.length;
+        const leadNote = PARTY_MELODY[idx];
+        const bassNote = PARTY_BASS[idx];
+
+        if (leadNote > 0) {
+          playTone(leadNote, 0.2, 'triangle', 0.032 * duck, 0, true);
+        }
+        if (bassNote > 0) {
+          playTone(bassNote, 0.24, 'sine', 0.04 * duck, 0, true);
+        }
+        client.musicStep = (client.musicStep + 1) % PARTY_MELODY.length;
+      }, 240);
+    }
+
+    function stopBackgroundMusic() {
+      if (client.musicTimer) {
+        clearInterval(client.musicTimer);
+        client.musicTimer = null;
+      }
+    }
+
+    function updateMusicButtonUI() {
+      el.musicIcon.textContent = client.musicEnabled ? '🎵' : '🔇';
+      el.musicLabel.textContent = client.musicEnabled ? 'Music On' : 'Music Off';
+      el.musicToggleBtn.classList.toggle('bg-pink-100', client.musicEnabled);
+      el.musicToggleBtn.classList.toggle('border-pink-200', client.musicEnabled);
+      el.musicToggleBtn.classList.toggle('bg-slate-100', !client.musicEnabled);
+      el.musicToggleBtn.classList.toggle('border-slate-200', !client.musicEnabled);
+    }
+
+    function playChipSound() {
+      playTone(680, 0.06, 'triangle', 0.12);
+      playTone(960, 0.07, 'sine', 0.09, 0.03);
+    }
+
+    function playTickSound() {
+      const now = performance.now();
+      if (now - client.lastTickSoundAt < 55) return;
+      client.lastTickSoundAt = now;
+      playTone(520, 0.035, 'square', 0.06);
+    }
+
+    function playWinSound() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        playTone(freq, 0.18, 'triangle', 0.14, i * 0.08);
+      });
+    }
+
+    function playBlackSound() {
+      playTone(220, 0.2, 'sawtooth', 0.09, 0);
+      playTone(175, 0.35, 'sawtooth', 0.1, 0.18);
+    }
+
+    function playDiceRattleSound() {
+      const freq = 340 + Math.random() * 260;
+      playTone(freq, 0.04, 'triangle', 0.07);
+    }
+
+    function playDiceLandSound(stepIndex) {
+      const notes = [440, 587.33, 783.99];
+      playTone(notes[stepIndex] || 523.25, 0.11, 'triangle', 0.15);
+    }
+
+    /* =====================================================================
+     * 5. HELPER UTILITIES, STORAGE, NETWORK RESILIENCE & BET BATCHING
+     * ===================================================================== */
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[m]));
+    }
+
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+      let out = '';
+      for (let i = 0; i < 4; i++) {
+        out += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return out;
+    }
+
+    function createEmptyBets(gameType) {
+      const type = gameType || (isDiceGame() ? 'dice' : 'roulette');
+      const keys = type === 'dice' ? DICE_BET_KEYS : ALL_BET_KEYS;
+      const bets = {};
+      keys.forEach((key) => {
+        bets[key] = 0;
+      });
+      return bets;
+    }
+
+    function getTotalBet(bets) {
+      if (!bets) return 0;
+      return Object.values(bets).reduce((sum, val) => sum + (Number(val) || 0), 0);
+    }
+
+    function saveProfile(name, avatar) {
+      try {
+        localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify({ name, avatar }));
+      } catch (_) {}
+    }
+
+    function loadProfile() {
+      try {
+        const raw = localStorage.getItem(STORAGE_PROFILE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed.name) el.nicknameInput.value = parsed.name;
+        if (parsed.avatar && AVATARS.includes(parsed.avatar)) {
+          client.selectedAvatar = parsed.avatar;
+        }
+      } catch (_) {}
+    }
+
+    function saveActiveSession(code) {
+      try {
+        localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify({ code, savedAt: Date.now() }));
+      } catch (_) {}
+    }
+
+    function clearActiveSession() {
+      try {
+        localStorage.removeItem(STORAGE_SESSION_KEY);
+      } catch (_) {}
+    }
+
+    function loadActiveSession() {
+      try {
+        const raw = localStorage.getItem(STORAGE_SESSION_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed.code || (Date.now() - (parsed.savedAt || 0)) > 12 * 60 * 60 * 1000) {
+          clearActiveSession();
+          return null;
+        }
+        return parsed.code;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function getOrCreateGuestUid() {
+      try {
+        let uid = localStorage.getItem(STORAGE_GUEST_UID_KEY);
+        if (!uid) {
+          uid = `guest_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+          localStorage.setItem(STORAGE_GUEST_UID_KEY, uid);
+        }
+        return uid;
+      } catch (_) {
+        return `guest_${Math.random().toString(36).slice(2, 10)}`;
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const colors = {
+        info: 'bg-slate-800 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-700',
+        warning: 'bg-amber-500 text-white border-amber-600',
+        error: 'bg-rose-600 text-white border-rose-700'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto animate-fade-in px-4 py-2.5 rounded-2xl border-b-4 font-extrabold text-sm shadow-lg max-w-xs ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      el.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 2800);
+    }
+
+    function spawnFloatingReaction(emoji, senderName) {
+      const node = document.createElement('div');
+      const leftPct = 12 + Math.random() * 76;
+      node.className = 'floating-reaction absolute bottom-14 flex flex-col items-center';
+      node.style.left = `${leftPct}%`;
+      node.innerHTML = `
+        <span class="text-5xl drop-shadow-md">${escapeHtml(emoji)}</span>
+        <span class="mt-1 px-2.5 py-0.5 rounded-full bg-white/90 text-slate-800 text-xs font-black shadow">${escapeHtml(senderName || '')}</span>
+      `;
+      el.reactionOverlay.appendChild(node);
+      setTimeout(() => node.remove(), 2500);
+    }
+
+    function withTimeout(promise, ms = 8000, label = 'Action') {
+      let timer;
+      return Promise.race([
+        promise.finally(() => clearTimeout(timer)),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`${label} timed out`)), ms);
+        })
+      ]);
+    }
+
+    function updateNetStatusUI(state) {
+      if (!el.netStatusDot || !el.netStatusText) return;
+      el.syncRoomBtn.classList.remove(
+        'bg-emerald-50', 'border-emerald-200',
+        'bg-amber-50', 'border-amber-200',
+        'bg-rose-50', 'border-rose-200'
+      );
+      if (state === 'online') {
+        el.netStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+        el.netStatusText.textContent = 'Live';
+        el.syncRoomBtn.classList.add('bg-emerald-50', 'border-emerald-200');
+      } else if (state === 'syncing') {
+        el.netStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+        el.netStatusText.textContent = 'Syncing';
+        el.syncRoomBtn.classList.add('bg-amber-50', 'border-amber-200');
+      } else {
+        el.netStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+        el.netStatusText.textContent = 'Offline';
+        el.syncRoomBtn.classList.add('bg-rose-50', 'border-rose-200');
+      }
+    }
+
+    function clearPendingBetsLocal() {
+      if (client.betFlushTimer) {
+        clearTimeout(client.betFlushTimer);
+        client.betFlushTimer = null;
+      }
+      client.pendingBetDeltas = {};
+      client.pendingBalanceDelta = 0;
+    }
+
+    function getEffectivePlayer(serverPlayer) {
+      if (!serverPlayer) return null;
+      if (client.pendingBalanceDelta === 0 && Object.keys(client.pendingBetDeltas).length === 0) {
+        return serverPlayer;
+      }
+      const mergedBets = { ...(serverPlayer.bets || {}) };
+      Object.entries(client.pendingBetDeltas).forEach(([k, delta]) => {
+        mergedBets[k] = (Number(mergedBets[k]) || 0) + delta;
+      });
+      return {
+        ...serverPlayer,
+        balance: Math.max(0, (Number(serverPlayer.balance) || 0) + client.pendingBalanceDelta),
+        bets: mergedBets
+      };
+    }
+
+    function scheduleBetFlush(delayMs = 240) {
+      if (client.betFlushTimer) clearTimeout(client.betFlushTimer);
+      client.betFlushTimer = setTimeout(() => {
+        client.betFlushTimer = null;
+        flushPendingBets();
+      }, delayMs);
+    }
+
+    async function flushPendingBets() {
+      if (client.isFlushingBets || !client.user || !client.roomCode || isHost()) return;
+      const deltas = client.pendingBetDeltas;
+      const balDelta = client.pendingBalanceDelta;
+      const keys = Object.keys(deltas);
+      if (keys.length === 0 && balDelta === 0) return;
+
+      client.pendingBetDeltas = {};
+      client.pendingBalanceDelta = 0;
+      client.isFlushingBets = true;
+      updateNetStatusUI('syncing');
+
+      const uid = client.user.uid;
+      const updates = {
+        [`players.${uid}.balance`]: increment(balDelta)
+      };
+      keys.forEach((k) => {
+        if (deltas[k] !== 0) {
+          updates[`players.${uid}.bets.${k}`] = increment(deltas[k]);
+        }
+      });
+
+      try {
+        await withTimeout(updateDoc(getRoomRef(client.roomCode), updates), 7000, 'Place bet');
+        updateNetStatusUI(navigator.onLine ? 'online' : 'offline');
+      } catch (err) {
+        console.error('Bet flush failed:', err);
+        updateNetStatusUI(navigator.onLine ? 'syncing' : 'offline');
+        showToast('Wi-Fi hiccup — tap 🔄 Sync to check your coins!', 'warning');
+      } finally {
+        client.isFlushingBets = false;
+        if (Object.keys(client.pendingBetDeltas).length > 0) {
+          scheduleBetFlush(160);
+        } else if (client.roomData) {
+          renderRoomUI(client.roomData);
+        }
+      }
+    }
+
+    function attachRoomListener(code) {
+      if (client.unsubscribeRoom) {
+        client.unsubscribeRoom();
+        client.unsubscribeRoom = null;
+      }
+      const ref = getRoomRef(code);
+      client.unsubscribeRoom = onSnapshot(
+        ref,
+        (snap) => {
+          updateNetStatusUI(navigator.onLine ? 'online' : 'offline');
+          if (!snap.exists()) {
+            showToast('Room was closed.', 'warning');
+            leaveRoom();
+            return;
+          }
+          handleRoomUpdate(snap.data());
+        },
+        (err) => {
+          console.error('Room listener error:', err);
+          updateNetStatusUI('offline');
+          showToast('Connection lost — tap 🔄 Sync to reconnect!', 'warning');
+        }
+      );
+    }
+
+    async function forceResyncRoom(silent = false) {
+      if (!client.roomCode || client.resyncInFlight) return;
+      client.resyncInFlight = true;
+      updateNetStatusUI('syncing');
+      try {
+        stopSpinAnimation();
+        client.lastBoardSig = '';
+        client.lastHistorySig = '';
+        client.lastScoreboardSig = '';
+        const snap = await withTimeout(getDoc(getRoomRef(client.roomCode)), 7000, 'Sync');
+        if (!snap.exists()) {
+          showToast('Room no longer exists.', 'warning');
+          leaveRoom();
+          return;
+        }
+        handleRoomUpdate(snap.data());
+        attachRoomListener(client.roomCode);
+        updateNetStatusUI('online');
+        if (!silent) showToast('Synced with room! ✅', 'success');
+      } catch (err) {
+        console.error('Resync failed:', err);
+        updateNetStatusUI('offline');
+        if (!silent) showToast('Still offline — check your Wi-Fi!', 'error');
+      } finally {
+        client.resyncInFlight = false;
+      }
+    }
+
+    /* =====================================================================
+     * 6. ROULETTE WHEEL & TRIPLE DICE ANIMATIONS
+     * ===================================================================== */
+    function getSliceAngles(rates) {
+      const r = rates || DEFAULT_CONFIG.rates;
+      const total = ['red', 'green', 'blue', 'white', 'black'].reduce(
+        (sum, c) => sum + Math.max(0, Number(r[c]) || 0),
+        0
+      );
+      const safeTotal = total > 0 ? total : 100;
+      let cursor = 0;
+      return WHEEL_SLICES.map((slice) => {
+        const colorPct = Math.max(0, Number(r[slice.color]) || 0);
+        const sweep = ((colorPct / 2) / safeTotal) * Math.PI * 2;
+        const start = cursor;
+        const end = cursor + sweep;
+        cursor = end;
+        return { start, end, sweep, mid: start + sweep / 2 };
+      });
+    }
+
+    function applyWheelRotation(radians) {
+      if (!el.wheelCanvas) return;
+      el.wheelCanvas.style.transform = `rotate(${radians}rad)`;
+    }
+
+    function resizeAndDrawWheel(force = false, rates = null) {
+      const canvas = el.wheelCanvas;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const cssWidth = Math.round(rect.width);
+      if (!cssWidth || !rect.height) return;
+
+      const activeRates = rates || client.roomData?.config?.rates || DEFAULT_CONFIG.rates;
+      const ratesSig = JSON.stringify(activeRates);
+      if (!force && cssWidth === client.lastWheelWidth && ratesSig === client.lastWheelRatesSig) return;
+      client.lastWheelWidth = cssWidth;
+      client.lastWheelRatesSig = ratesSig;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(cssWidth * dpr);
+      canvas.height = Math.round(cssWidth * dpr);
+      drawWheelBase(activeRates);
+      applyWheelRotation(client.currentRotation);
+    }
+
+    function drawWheelBase(rates = null) {
+      const canvas = el.wheelCanvas;
+      if (!canvas || !canvas.width) return;
+      const ctx = canvas.getContext('2d');
+      const size = canvas.width;
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = size * 0.46;
+      const sliceAngles = getSliceAngles(rates || client.roomData?.config?.rates || DEFAULT_CONFIG.rates);
+
+      ctx.clearRect(0, 0, size, size);
+
+      // Outer golden rim
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + size * 0.032, 0, Math.PI * 2);
+      ctx.fillStyle = '#facc15';
+      ctx.fill();
+      ctx.lineWidth = Math.max(3, size * 0.012);
+      ctx.strokeStyle = '#1e293b';
+      ctx.stroke();
+      ctx.restore();
+
+      // Proportional slices matching the active win rates
+      for (let i = 0; i < WHEEL_SLICES.length; i++) {
+        const seg = sliceAngles[i];
+        if (seg.sweep <= 0.0001) continue;
+        const slice = WHEEL_SLICES[i];
+        const meta = COLOR_META[slice.color];
+        const startAngle = seg.start - Math.PI / 2;
+        const endAngle = seg.end - Math.PI / 2;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = meta.fill;
+        ctx.fill();
+        ctx.lineWidth = Math.max(2, size * 0.008);
+        ctx.strokeStyle = '#1e293b';
+        ctx.stroke();
+
+        const midAngle = seg.mid - Math.PI / 2;
+        const maxFontForSlice = Math.max(10, radius * 0.68 * seg.sweep * 0.72);
+        const fontSize = Math.round(Math.min(size * 0.085, maxFontForSlice));
+        ctx.translate(cx, cy);
+        ctx.rotate(midAngle);
+        ctx.fillStyle = meta.text;
+        ctx.font = `900 ${fontSize}px Fredoka, Nunito, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(slice.label, radius * 0.68, 0);
+        ctx.restore();
+      }
+
+      // Center hub
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = Math.max(3, size * 0.012);
+      ctx.strokeStyle = '#1e293b';
+      ctx.stroke();
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = `900 ${Math.round(size * 0.065)}px Fredoka, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🎡', cx, cy + 1);
+      ctx.restore();
+    }
+
+    function stopSpinAnimation(snapRotation) {
+      if (client.animationFrameId) {
+        cancelAnimationFrame(client.animationFrameId);
+        client.animationFrameId = null;
+      }
+      if (client.spinFallbackTimer) {
+        clearTimeout(client.spinFallbackTimer);
+        client.spinFallbackTimer = null;
+      }
+      if (client.pointerTickTimer) {
+        clearTimeout(client.pointerTickTimer);
+        client.pointerTickTimer = null;
+      }
+      if (client.diceRollInterval) {
+        clearInterval(client.diceRollInterval);
+        client.diceRollInterval = null;
+      }
+      if (client.diceAnimTimers && client.diceAnimTimers.length) {
+        client.diceAnimTimers.forEach((t) => clearTimeout(t));
+        client.diceAnimTimers = [];
+      }
+      if (el.dieCubes) {
+        el.dieCubes.forEach((cube) => {
+          if (cube) cube.classList.remove('dice-shaking');
+        });
+      }
+      el.wheelPointer.classList.remove('tick');
+      client.isAnimatingSpin = false;
+      if (typeof snapRotation === 'number') {
+        client.currentRotation = snapRotation;
+        applyWheelRotation(client.currentRotation);
+      }
+    }
+
+    function animateWheelSynced(spinInfo, initialElapsedMs = 0, onComplete) {
+      stopSpinAnimation();
+      client.isAnimatingSpin = true;
+
+      const sliceAngles = getSliceAngles(client.roomData?.config?.rates || DEFAULT_CONFIG.rates);
+
+      const startRot = typeof spinInfo.startRotation === 'number'
+        ? spinInfo.startRotation
+        : client.currentRotation;
+      let targetRot = spinInfo.targetRotation;
+
+      if (typeof targetRot !== 'number') {
+        const seg = sliceAngles[spinInfo.sliceIndex] || sliceAngles[0];
+        const desiredMod = ((-seg.mid) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        const startMod = ((startRot % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        let delta = desiredMod - startMod;
+        if (delta <= 0) delta += Math.PI * 2;
+        targetRot = startRot + Math.PI * 2 * 5 + delta;
+      }
+
+      const totalDelta = targetRot - startRot;
+      const duration = spinInfo.duration || 4500;
+      const clampedElapsed = Math.max(0, initialElapsedMs);
+      const startTime = performance.now() - clampedElapsed;
+      let lastTickIdx = -1;
+      let lastLabelUpdateAt = 0;
+      let finished = false;
+
+      function finishSpin() {
+        if (finished) return;
+        finished = true;
+        stopSpinAnimation(targetRot);
+        if (onComplete) onComplete();
+      }
+
+      function easeOutQuart(t) {
+        return 1 - Math.pow(1 - t, 4);
+      }
+
+      function step(now) {
+        if (finished) return;
+        const elapsed = now - startTime;
+        const t = Math.min(1, Math.max(0, elapsed / duration));
+        const eased = easeOutQuart(t);
+        client.currentRotation = startRot + totalDelta * eased;
+        applyWheelRotation(client.currentRotation);
+
+        const norm = ((-client.currentRotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        let currentSliceIdx = 0;
+        for (let i = 0; i < sliceAngles.length; i++) {
+          if (sliceAngles[i].sweep > 0.0001 && norm >= sliceAngles[i].start && norm < sliceAngles[i].end) {
+            currentSliceIdx = i;
+            break;
+          }
+        }
+        if (currentSliceIdx !== lastTickIdx) {
+          lastTickIdx = currentSliceIdx;
+          playTickSound();
+          el.wheelPointer.classList.add('tick');
+          if (client.pointerTickTimer) clearTimeout(client.pointerTickTimer);
+          client.pointerTickTimer = setTimeout(() => {
+            el.wheelPointer.classList.remove('tick');
+            client.pointerTickTimer = null;
+          }, 60);
+
+          if (now - lastLabelUpdateAt >= 75 || t > 0.72) {
+            lastLabelUpdateAt = now;
+            const liveSlice = WHEEL_SLICES[currentSliceIdx];
+            const liveMeta = COLOR_META[liveSlice.color];
+            el.statusTitle.textContent = liveSlice.color === 'black'
+              ? '🔴 LIVE: ⚫ BLACK 💀'
+              : `🔴 LIVE: ${liveMeta.emoji} ${liveMeta.label} #${liveSlice.number}`;
+          }
+        }
+
+        if (t < 1) {
+          client.animationFrameId = requestAnimationFrame(step);
+        } else {
+          finishSpin();
+        }
+      }
+
+      const remainingMs = Math.max(100, duration - clampedElapsed) + 350;
+      client.spinFallbackTimer = setTimeout(finishSpin, remainingMs);
+      client.animationFrameId = requestAnimationFrame(step);
+    }
+
+    function renderStaticDice(diceArr, sumText) {
+      const faces = Array.isArray(diceArr) && diceArr.length === 3 ? diceArr : [1, 3, 6];
+      el.dieCubes.forEach((cube, idx) => {
+        if (!cube) return;
+        cube.classList.remove('dice-shaking', 'dice-locked');
+        cube.innerHTML = renderDieSvg(faces[idx]);
+      });
+      if (el.diceSumPill) {
+        el.diceSumPill.textContent = sumText || '🎲 Ready to Roll!';
+      }
+    }
+
+    function animateDiceSynced(rollInfo, initialElapsedMs = 0, onComplete) {
+      stopSpinAnimation();
+      client.isAnimatingSpin = true;
+
+      const finalDice = rollInfo.dice || [1, 2, 3];
+      const locked = [false, false, false];
+      let finished = false;
+
+      el.dieCubes.forEach((cube) => {
+        if (!cube) return;
+        cube.classList.remove('dice-locked');
+        cube.classList.add('dice-shaking');
+      });
+      el.statusTitle.textContent = '🔴 LIVE: Shaking Dice... 🎲';
+      el.diceSumPill.textContent = '🎲 Shaking...';
+
+      client.diceRollInterval = setInterval(() => {
+        let anyUnlocked = false;
+        el.dieCubes.forEach((cube, i) => {
+          if (!locked[i] && cube) {
+            anyUnlocked = true;
+            const randFace = Math.floor(Math.random() * 6) + 1;
+            cube.innerHTML = renderDieSvg(randFace);
+          }
+        });
+        if (anyUnlocked) playDiceRattleSound();
+      }, 95);
+
+      const lockTimes = [950, 1700, 2500];
+
+      function lockDie(idx) {
+        if (locked[idx] || finished) return;
+        locked[idx] = true;
+        const cube = el.dieCubes[idx];
+        if (cube) {
+          cube.classList.remove('dice-shaking');
+          cube.innerHTML = renderDieSvg(finalDice[idx]);
+          cube.classList.add('dice-locked');
+        }
+        playDiceLandSound(idx);
+
+        if (idx === 0) {
+          el.statusTitle.textContent = `🔴 LIVE: 🎲 ${finalDice[0]}  •  ?  •  ?`;
+          el.diceSumPill.textContent = `Die 1: ${finalDice[0]}`;
+        } else if (idx === 1) {
+          const isDouble = finalDice[0] === finalDice[1];
+          el.statusTitle.textContent = isDouble
+            ? `🔥 LIVE: ${finalDice[0]} - ${finalDice[1]} ... TRIPLE ALERT?! 😱`
+            : `🔴 LIVE: 🎲 ${finalDice[0]}  •  ${finalDice[1]}  •  ?`;
+          el.diceSumPill.textContent = isDouble
+            ? `Double ${finalDice[0]}s! Holding breath...`
+            : `Subtotal: ${finalDice[0] + finalDice[1]} + ?`;
+        } else if (idx === 2) {
+          finishDiceRoll();
+        }
+      }
+
+      function finishDiceRoll() {
+        if (finished) return;
+        finished = true;
+        stopSpinAnimation();
+        el.dieCubes.forEach((cube, i) => {
+          if (!cube) return;
+          cube.classList.remove('dice-shaking');
+          cube.innerHTML = renderDieSvg(finalDice[i]);
+          cube.classList.add('dice-locked');
+        });
+        el.diceSumPill.textContent = rollInfo.isTriple
+          ? `💥 TRIPLE ${finalDice[0]}s! (Total ${rollInfo.sum})`
+          : `Total: ${rollInfo.sum} (${finalDice.join(' + ')})`;
+        if (onComplete) onComplete();
+      }
+
+      lockTimes.forEach((ms, idx) => {
+        const delay = Math.max(40, ms - initialElapsedMs);
+        const t = setTimeout(() => lockDie(idx), delay);
+        client.diceAnimTimers.push(t);
+      });
+
+      const fallbackDelay = Math.max(200, (rollInfo.duration || 2600) - initialElapsedMs) + 400;
+      client.spinFallbackTimer = setTimeout(finishDiceRoll, fallbackDelay);
+    }
+
+    /* =====================================================================
+     * 7. ROOM ACTIONS (Create, Join, Leave, Bet, Clear, Spin/Roll, Next, Gift)
+     * ===================================================================== */
+    async function handleCreateRoom() {
+      if (!client.user) return;
+      const name = el.nicknameInput.value.trim();
+      if (!name) {
+        showToast('Type your name first!', 'warning');
+        el.nicknameInput.focus();
+        return;
+      }
+      saveProfile(name, client.selectedAvatar);
+
+      el.createRoomBtn.disabled = true;
+      try {
+        let code = generateRoomCode();
+        let ref = getRoomRef(code);
+        let snap = await getDoc(ref);
+        let tries = 0;
+        while (snap.exists() && tries < 5) {
+          code = generateRoomCode();
+          ref = getRoomRef(code);
+          snap = await getDoc(ref);
+          tries++;
+        }
+
+        const gameType = client.selectedGameType || 'roulette';
+        const initialRoom = {
+          code,
+          gameType,
+          hostId: client.user.uid,
+          hostName: name,
+          hostAvatar: client.selectedAvatar,
+          phase: 'betting',
+          wheelRotation: 0,
+          config: JSON.parse(JSON.stringify(DEFAULT_CONFIG)),
+          diceConfig: JSON.parse(JSON.stringify(DICE_DEFAULT_CONFIG)),
+          players: {},
+          history: [],
+          diceHistory: [],
+          houseStats: {
+            netProfit: 0,
+            totalBet: 0,
+            totalPaid: 0,
+            spins: 0,
+            blackHits: 0
+          },
+          spin: null,
+          roll: null,
+          lastReaction: null,
+          lastGift: null,
+          createdAt: Date.now()
+        };
+
+        await setDoc(ref, initialRoom);
+        enterRoom(code);
+        const label = gameType === 'dice' ? 'Triple Dice' : '5-Color Roulette';
+        showToast(`${label} Room ${code} created!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not create room. Check Firestore setup.', 'error');
+      } finally {
+        el.createRoomBtn.disabled = false;
+      }
+    }
+
+    async function handleJoinRoom() {
+      if (!client.user) return;
+      const name = el.nicknameInput.value.trim();
+      const code = el.joinCodeInput.value.trim().toUpperCase();
+      if (!name) {
+        showToast('Type your name first!', 'warning');
+        el.nicknameInput.focus();
+        return;
+      }
+      if (code.length !== 4) {
+        showToast('Enter a 4-letter Room Code!', 'warning');
+        el.joinCodeInput.focus();
+        return;
+      }
+      saveProfile(name, client.selectedAvatar);
+
+      el.joinRoomBtn.disabled = true;
+      try {
+        const ref = getRoomRef(code);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) {
+          showToast(`Room "${code}" not found!`, 'error');
+          return;
+        }
+
+        const data = snap.data();
+        const uid = client.user.uid;
+        const roomGameType = data.gameType === 'dice' ? 'dice' : 'roulette';
+
+        if (data.hostId !== uid) {
+          const existingPlayer = data.players && data.players[uid];
+          const playerPayload = existingPlayer
+            ? { ...existingPlayer, name, avatar: client.selectedAvatar }
+            : {
+                name,
+                avatar: client.selectedAvatar,
+                balance: DEFAULT_COINS,
+                bets: createEmptyBets(roomGameType),
+                lastWin: 0,
+                streak: 0
+              };
+
+          await updateDoc(ref, {
+            [`players.${uid}`]: playerPayload
+          });
+        }
+
+        enterRoom(code);
+        showToast(`Joined Room ${code}!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not join room. Try again!', 'error');
+      } finally {
+        el.joinRoomBtn.disabled = false;
+      }
+    }
+
+    function enterRoom(code) {
+      if (client.unsubscribeRoom) {
+        client.unsubscribeRoom();
+        client.unsubscribeRoom = null;
+      }
+
+      client.roomCode = code;
+      client.roomData = null;
+      client.lastAnimatedSpinId = null;
+      client.finalizingSpinId = null;
+      client.isClearingBets = false;
+      clearPendingBetsLocal();
+      if (client.hostSpinWatchdog) {
+        clearTimeout(client.hostSpinWatchdog);
+        client.hostSpinWatchdog = null;
+      }
+      client.lastReactionId = null;
+      client.lastGiftId = null;
+      client.lastHistorySig = '';
+      client.lastScoreboardSig = '';
+      client.lastBoardSig = '';
+
+      el.lobbyView.classList.add('hidden');
+      el.gameView.classList.remove('hidden');
+      el.roomCodeDisplay.textContent = code;
+      updateNetStatusUI(navigator.onLine ? 'syncing' : 'offline');
+
+      saveActiveSession(code);
+      try {
+        if (!history.state || !history.state.inRoom) {
+          history.pushState({ inRoom: true, code }, '');
+        }
+      } catch (_) {}
+
+      resizeAndDrawWheel(true);
+      startBackgroundMusic();
+      attachRoomListener(code);
+    }
+
+    function leaveRoom() {
+      if (client.unsubscribeRoom) {
+        client.unsubscribeRoom();
+        client.unsubscribeRoom = null;
+      }
+      if (client.hostSpinWatchdog) {
+        clearTimeout(client.hostSpinWatchdog);
+        client.hostSpinWatchdog = null;
+      }
+      clearPendingBetsLocal();
+      stopSpinAnimation();
+      stopBackgroundMusic();
+      clearActiveSession();
+      client.roomCode = null;
+      client.roomData = null;
+
+      el.gameView.classList.add('hidden');
+      el.lobbyView.classList.remove('hidden');
+    }
+
+    async function handlePlaceBet(betKey) {
+      if (!client.user || !client.roomData || isHost()) return;
+      if (client.roomData.phase !== 'betting' || client.isClearingBets) {
+        if (client.roomData.phase !== 'betting') {
+          showToast('Wait for the next round to bet!', 'warning');
+        }
+        return;
+      }
+
+      const uid = client.user.uid;
+      const serverPlayer = client.roomData.players && client.roomData.players[uid];
+      if (!serverPlayer) return;
+
+      const effectivePlayer = getEffectivePlayer(serverPlayer);
+      const amount = client.selectedChip;
+      if (effectivePlayer.balance < amount) {
+        showToast('Not enough coins! Ask the Host for coins.', 'warning');
+        return;
+      }
+
+      client.pendingBalanceDelta -= amount;
+      client.pendingBetDeltas[betKey] = (client.pendingBetDeltas[betKey] || 0) + amount;
+      playChipSound();
+      renderRoomUI(client.roomData);
+      scheduleBetFlush(240);
+    }
+
+    async function handleClearBets() {
+      if (!client.user || !client.roomData || isHost() || client.isClearingBets) return;
+      if (client.roomData.phase !== 'betting') return;
+
+      const uid = client.user.uid;
+      const serverPlayer = client.roomData.players && client.roomData.players[uid];
+      if (!serverPlayer) return;
+
+      const hadLocalPending = client.pendingBalanceDelta !== 0 || Object.keys(client.pendingBetDeltas).length > 0;
+      clearPendingBetsLocal();
+
+      const refunded = getTotalBet(serverPlayer.bets);
+      if (refunded <= 0) {
+        if (hadLocalPending) {
+          playChipSound();
+          renderRoomUI(client.roomData);
+        }
+        return;
+      }
+
+      client.isClearingBets = true;
+      el.clearBetsBtn.disabled = true;
+      playChipSound();
+      try {
+        await withTimeout(
+          updateDoc(getRoomRef(client.roomCode), {
+            [`players.${uid}.balance`]: increment(refunded),
+            [`players.${uid}.bets`]: createEmptyBets(isDiceGame() ? 'dice' : 'roulette')
+          }),
+          7000,
+          'Clear bets'
+        );
+      } catch (err) {
+        console.error(err);
+        showToast('Slow Wi-Fi — could not clear bets. Try again!', 'error');
+      } finally {
+        client.isClearingBets = false;
+        if (client.roomData) renderRoomUI(client.roomData);
+      }
+    }
+
+    function pickWinningSliceIndex(rates) {
+      const r = rates || DEFAULT_CONFIG.rates;
+      const colors = ['red', 'green', 'blue', 'white', 'black'];
+      let roll = Math.random() * 100;
+      let chosenColor = 'black';
+
+      for (let i = 0; i < colors.length; i++) {
+        const c = colors[i];
+        const weight = Number(r[c]) || 0;
+        if (roll < weight) {
+          chosenColor = c;
+          break;
+        }
+        roll -= weight;
+      }
+
+      const matchingIndices = [];
+      WHEEL_SLICES.forEach((slice, idx) => {
+        if (slice.color === chosenColor) matchingIndices.push(idx);
+      });
+      return matchingIndices[Math.floor(Math.random() * matchingIndices.length)];
+    }
+
+    async function handleHostSpin() {
+      if (!isHost() || !client.roomData || isDiceGame()) return;
+      if (client.roomData.phase !== 'betting') return;
+      el.hostSpinBtn.disabled = true;
+
+      const config = client.roomData.config || DEFAULT_CONFIG;
+      const sliceIndex = pickWinningSliceIndex(config.rates);
+      const slice = WHEEL_SLICES[sliceIndex];
+      const sliceAngles = getSliceAngles(config.rates);
+      const seg = sliceAngles[sliceIndex];
+      const startRotation = typeof client.roomData.wheelRotation === 'number'
+        ? client.roomData.wheelRotation
+        : client.currentRotation;
+
+      const jitter = (Math.random() - 0.5) * seg.sweep * 0.55;
+      const desiredMod = ((-(seg.mid + jitter)) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const startMod = ((startRotation % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      let delta = desiredMod - startMod;
+      if (delta <= 0) delta += Math.PI * 2;
+
+      const fullSpins = 5 + Math.floor(Math.random() * 2);
+      const targetRotation = startRotation + Math.PI * 2 * fullSpins + delta;
+      const duration = 4500;
+      const spinId = `spin_${Date.now()}`;
+
+      try {
+        await withTimeout(
+          updateDoc(getRoomRef(client.roomCode), {
+            phase: 'spinning',
+            wheelRotation: targetRotation,
+            spin: {
+              id: spinId,
+              sliceIndex,
+              color: slice.color,
+              number: slice.number,
+              label: slice.label,
+              startRotation,
+              targetRotation,
+              duration,
+              startedAt: Date.now()
+            }
+          }),
+          8000,
+          'Spin wheel'
+        );
+
+        if (client.hostSpinWatchdog) clearTimeout(client.hostSpinWatchdog);
+        client.hostSpinWatchdog = setTimeout(() => {
+          if (isHost() && client.roomData && client.roomData.phase === 'spinning' && client.roomData.spin?.id === spinId) {
+            client.finalizingSpinId = null;
+            finalizeSpinResults(client.roomData.spin);
+            el.hostRescueBtn.classList.remove('hidden');
+          }
+        }, duration + 2500);
+      } catch (err) {
+        console.error(err);
+        showToast('Slow Wi-Fi! Tap SPIN WHEEL! again.', 'error');
+      } finally {
+        el.hostSpinBtn.disabled = false;
+      }
+    }
+
+    async function handleHostRollDice() {
+      if (!isHost() || !client.roomData || !isDiceGame()) return;
+      if (client.roomData.phase !== 'betting') return;
+      el.hostRollDiceBtn.disabled = true;
+
+      const d1 = Math.floor(Math.random() * 6) + 1;
+      const d2 = Math.floor(Math.random() * 6) + 1;
+      const d3 = Math.floor(Math.random() * 6) + 1;
+      const dice = [d1, d2, d3];
+      const sum = d1 + d2 + d3;
+      const isTriple = d1 === d2 && d2 === d3;
+      const rollId = `roll_${Date.now()}`;
+      const duration = 2600;
+
+      try {
+        await withTimeout(
+          updateDoc(getRoomRef(client.roomCode), {
+            phase: 'spinning',
+            roll: {
+              id: rollId,
+              dice,
+              sum,
+              isTriple,
+              duration,
+              startedAt: Date.now()
+            }
+          }),
+          8000,
+          'Roll dice'
+        );
+
+        if (client.hostSpinWatchdog) clearTimeout(client.hostSpinWatchdog);
+        client.hostSpinWatchdog = setTimeout(() => {
+          if (isHost() && client.roomData && client.roomData.phase === 'spinning' && client.roomData.roll?.id === rollId) {
+            client.finalizingSpinId = null;
+            finalizeDiceResults(client.roomData.roll);
+            el.hostDiceRescueBtn.classList.remove('hidden');
+          }
+        }, duration + 2500);
+      } catch (err) {
+        console.error(err);
+        showToast('Slow Wi-Fi! Tap SHAKE & ROLL! again.', 'error');
+      } finally {
+        el.hostRollDiceBtn.disabled = false;
+      }
+    }
+
+    async function finalizeDiceResults(rollInfo) {
+      if (!isHost() || !client.roomData || !isDiceGame()) return;
+      if (client.roomData.phase !== 'spinning') return;
+      if (client.finalizingSpinId === rollInfo.id) return;
+      client.finalizingSpinId = rollInfo.id;
+
+      const diceCfg = client.roomData.diceConfig || DICE_DEFAULT_CONFIG;
+      const greedyMode = Boolean(diceCfg.greedyMode);
+      const triplePayout = Number(diceCfg.triplePayout) || 30;
+      const dice = rollInfo.dice || [1, 2, 3];
+      const sum = rollInfo.sum;
+      const isTriple = Boolean(rollInfo.isTriple);
+      const isHouseTrap = isTriple || (greedyMode && (sum === 10 || sum === 11));
+
+      const smallWins = !isHouseTrap && (greedyMode ? sum <= 9 : sum <= 10);
+      const bigWins = !isHouseTrap && (greedyMode ? sum >= 12 : sum >= 11);
+
+      const players = client.roomData.players || {};
+      const updates = { phase: 'result' };
+      let roundTotalBet = 0;
+      let roundTotalPaid = 0;
+
+      Object.entries(players).forEach(([uid, p]) => {
+        const bets = p.bets || {};
+        let wonAmount = 0;
+
+        if (smallWins && Number(bets.small) > 0) {
+          wonAmount += Math.round(Number(bets.small) * 2);
+        }
+        if (bigWins && Number(bets.big) > 0) {
+          wonAmount += Math.round(Number(bets.big) * 2);
+        }
+
+        for (let face = 1; face <= 6; face++) {
+          const betAmt = Number(bets[`d_${face}`]) || 0;
+          if (betAmt > 0) {
+            const matches = dice.filter((d) => d === face).length;
+            if (matches > 0) {
+              wonAmount += Math.round(betAmt * (matches + 1));
+            }
+          }
+        }
+
+        if (isTriple && Number(bets.triple) > 0) {
+          wonAmount += Math.round(Number(bets.triple) * triplePayout);
+        }
+
+        const totalBet = getTotalBet(bets);
+        roundTotalBet += totalBet;
+        roundTotalPaid += wonAmount;
+        const currentStreak = Number(p.streak) || 0;
+        const nextStreak = wonAmount > 0
+          ? currentStreak + 1
+          : (totalBet > 0 ? 0 : currentStreak);
+
+        if (wonAmount > 0) {
+          updates[`players.${uid}.balance`] = increment(wonAmount);
+        }
+        updates[`players.${uid}.lastWin`] = wonAmount;
+        updates[`players.${uid}.streak`] = nextStreak;
+      });
+
+      const prevHouse = client.roomData.houseStats || {
+        netProfit: 0,
+        totalBet: 0,
+        totalPaid: 0,
+        spins: 0,
+        blackHits: 0
+      };
+      updates.houseStats = {
+        netProfit: (Number(prevHouse.netProfit) || 0) + (roundTotalBet - roundTotalPaid),
+        totalBet: (Number(prevHouse.totalBet) || 0) + roundTotalBet,
+        totalPaid: (Number(prevHouse.totalPaid) || 0) + roundTotalPaid,
+        spins: (Number(prevHouse.spins) || 0) + 1,
+        blackHits: (Number(prevHouse.blackHits) || 0) + (isHouseTrap ? 1 : 0)
+      };
+
+      const entry = {
+        dice,
+        sum,
+        isTriple,
+        isHouseTrap,
+        smallWins,
+        bigWins
+      };
+      updates.diceHistory = [entry, ...(client.roomData.diceHistory || [])].slice(0, 10);
+
+      try {
+        await withTimeout(updateDoc(getRoomRef(client.roomCode), updates), 8000, 'Finish dice roll');
+        el.hostDiceRescueBtn.classList.add('hidden');
+      } catch (err) {
+        console.error(err);
+        client.finalizingSpinId = null;
+        el.hostDiceRescueBtn.classList.remove('hidden');
+        showToast('Slow Wi-Fi finishing roll — tap ⚡ Finish Round Now!', 'warning');
+      }
+    }
+
+    async function finalizeSpinResults(spinInfo) {
+      if (!isHost() || !client.roomData) return;
+      if (client.roomData.phase !== 'spinning') return;
+      if (client.finalizingSpinId === spinInfo.id) return;
+      client.finalizingSpinId = spinInfo.id;
+
+      const config = client.roomData.config || DEFAULT_CONFIG;
+      const payouts = config.payouts || DEFAULT_CONFIG.payouts;
+      const winColor = spinInfo.color;
+      const winNum = spinInfo.number;
+      const players = client.roomData.players || {};
+      const updates = { phase: 'result' };
+      let roundTotalBet = 0;
+      let roundTotalPaid = 0;
+
+      Object.entries(players).forEach(([uid, p]) => {
+        const bets = p.bets || {};
+        let wonAmount = 0;
+
+        if (winColor !== 'black') {
+          const colorBet = Number(bets[winColor]) || 0;
+          if (colorBet > 0) {
+            wonAmount += Math.round(colorBet * (Number(payouts[winColor]) || 4));
+          }
+
+          if (winNum !== null) {
+            const numBet = Number(bets[`num_${winNum}`]) || 0;
+            if (numBet > 0) {
+              wonAmount += Math.round(numBet * (Number(payouts.number) || 8));
+            }
+          }
+
+          SAFE_BETS.forEach((safeKey) => {
+            const safeBet = Number(bets[safeKey]) || 0;
+            if (safeBet > 0 && SAFE_BET_MAP[safeKey].includes(winColor)) {
+              wonAmount += Math.round(safeBet * (Number(payouts.safe) || 2));
+            }
+          });
+        }
+
+        const totalBet = getTotalBet(bets);
+        roundTotalBet += totalBet;
+        roundTotalPaid += wonAmount;
+        const currentStreak = Number(p.streak) || 0;
+        const nextStreak = wonAmount > 0
+          ? currentStreak + 1
+          : (totalBet > 0 ? 0 : currentStreak);
+
+        if (wonAmount > 0) {
+          updates[`players.${uid}.balance`] = increment(wonAmount);
+        }
+        updates[`players.${uid}.lastWin`] = wonAmount;
+        updates[`players.${uid}.streak`] = nextStreak;
+      });
+
+      const prevHouse = client.roomData.houseStats || {
+        netProfit: 0,
+        totalBet: 0,
+        totalPaid: 0,
+        spins: 0,
+        blackHits: 0
+      };
+      updates.houseStats = {
+        netProfit: (Number(prevHouse.netProfit) || 0) + (roundTotalBet - roundTotalPaid),
+        totalBet: (Number(prevHouse.totalBet) || 0) + roundTotalBet,
+        totalPaid: (Number(prevHouse.totalPaid) || 0) + roundTotalPaid,
+        spins: (Number(prevHouse.spins) || 0) + 1,
+        blackHits: (Number(prevHouse.blackHits) || 0) + (winColor === 'black' ? 1 : 0)
+      };
+
+      const newHistoryEntry = {
+        color: winColor,
+        number: winNum,
+        label: spinInfo.label
+      };
+      updates.history = [newHistoryEntry, ...(client.roomData.history || [])].slice(0, 10);
+
+      try {
+        await withTimeout(updateDoc(getRoomRef(client.roomCode), updates), 8000, 'Finish spin');
+        el.hostRescueBtn.classList.add('hidden');
+      } catch (err) {
+        console.error(err);
+        client.finalizingSpinId = null;
+        el.hostRescueBtn.classList.remove('hidden');
+        showToast('Slow Wi-Fi finishing spin — tap ⚡ Finish Round Now!', 'warning');
+      }
+    }
+
+    async function handleHostNextRound() {
+      if (!isHost() || !client.roomData) return;
+      el.hostNextRoundBtn.disabled = true;
+      el.hostDiceNextBtn.disabled = true;
+      const players = client.roomData.players || {};
+      const gType = isDiceGame() ? 'dice' : 'roulette';
+      const updates = {
+        phase: 'betting',
+        spin: null,
+        roll: null
+      };
+
+      Object.keys(players).forEach((uid) => {
+        updates[`players.${uid}.bets`] = createEmptyBets(gType);
+        updates[`players.${uid}.lastWin`] = 0;
+      });
+
+      try {
+        await withTimeout(updateDoc(getRoomRef(client.roomCode), updates), 8000, 'Next round');
+      } catch (err) {
+        console.error(err);
+        showToast('Slow Wi-Fi! Tap NEXT ROUND again.', 'error');
+      } finally {
+        el.hostNextRoundBtn.disabled = false;
+        el.hostDiceNextBtn.disabled = false;
+      }
+    }
+
+    async function handleHostGiveCoins(targetUid, amount) {
+      if (!isHost() || !client.roomData) return;
+      const players = client.roomData.players || {};
+      const target = players[targetUid];
+      if (!target) return;
+
+      try {
+        await updateDoc(getRoomRef(client.roomCode), {
+          [`players.${targetUid}.balance`]: increment(amount),
+          lastGift: {
+            id: `gift_${Date.now()}`,
+            message: `👑 Host gave ${target.avatar} ${target.name} +${amount} Coins!`
+          }
+        });
+      } catch (err) {
+        console.error(err);
+        showToast('Could not send coins.', 'error');
+      }
+    }
+
+    async function handleHostGiveAll(amount) {
+      if (!isHost() || !client.roomData) return;
+      const players = client.roomData.players || {};
+      const playerIds = Object.keys(players);
+      if (playerIds.length === 0) {
+        showToast('No players in the room yet!', 'warning');
+        return;
+      }
+
+      const updates = {
+        lastGift: {
+          id: `gift_${Date.now()}`,
+          message: `🎁 Host gave EVERYONE +${amount} Coins!`
+        }
+      };
+      playerIds.forEach((uid) => {
+        updates[`players.${uid}.balance`] = increment(amount);
+      });
+
+      try {
+        await updateDoc(getRoomRef(client.roomCode), updates);
+      } catch (err) {
+        console.error(err);
+        showToast('Could not send coins to everyone.', 'error');
+      }
+    }
+
+    async function handleSendReaction(emoji) {
+      if (!client.user || !client.roomCode || !client.roomData) return;
+      const senderName = isHost()
+        ? client.roomData.hostName
+        : (client.roomData.players?.[client.user.uid]?.name || 'Player');
+
+      try {
+        await updateDoc(getRoomRef(client.roomCode), {
+          lastReaction: {
+            id: `react_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            emoji,
+            senderName
+          }
+        });
+      } catch (_) {}
+    }
+
+    /* =====================================================================
+     * 8. LIVE ROOM RENDERING
+     * ===================================================================== */
+    function handleRoomUpdate(data) {
+      const isFirstSnapshot = client.roomData === null;
+      client.roomData = data;
+
+      if (data.lastReaction && data.lastReaction.id !== client.lastReactionId) {
+        const isFirstLoad = client.lastReactionId === null;
+        client.lastReactionId = data.lastReaction.id;
+        if (!isFirstLoad) {
+          spawnFloatingReaction(data.lastReaction.emoji, data.lastReaction.senderName);
+        }
+      }
+
+      if (data.lastGift && data.lastGift.id !== client.lastGiftId) {
+        const isFirstLoad = client.lastGiftId === null;
+        client.lastGiftId = data.lastGift.id;
+        if (!isFirstLoad) {
+          showToast(data.lastGift.message, 'success');
+          playChipSound();
+        }
+      }
+
+      if (data.phase === 'betting' && client.isAnimatingSpin) {
+        stopSpinAnimation(typeof data.wheelRotation === 'number' ? data.wheelRotation : undefined);
+        client.lastBoardSig = '';
+      }
+
+      if (data.phase !== 'spinning') {
+        if (client.hostSpinWatchdog) {
+          clearTimeout(client.hostSpinWatchdog);
+          client.hostSpinWatchdog = null;
+        }
+        el.hostRescueBtn.classList.add('hidden');
+        el.hostDiceRescueBtn.classList.add('hidden');
+      } else if (!isHost()) {
+        clearPendingBetsLocal();
+      }
+
+      const diceMode = data.gameType === 'dice';
+
+      if (diceMode) {
+        if (!client.isAnimatingSpin && data.phase !== 'spinning') {
+          if (data.phase === 'result' && data.roll) {
+            const sumTxt = data.roll.isTriple
+              ? `💥 TRIPLE ${data.roll.dice[0]}s! (Total ${data.roll.sum})`
+              : `Total: ${data.roll.sum} (${data.roll.dice.join(' + ')})`;
+            renderStaticDice(data.roll.dice, sumTxt);
+          } else {
+            const lastEntry = (data.diceHistory && data.diceHistory[0]) || null;
+            renderStaticDice(lastEntry ? lastEntry.dice : [1, 3, 6], '🎲 Place your bets!');
+          }
+        }
+
+        if (data.phase === 'spinning' && data.roll && data.roll.id !== client.lastAnimatedSpinId) {
+          client.lastAnimatedSpinId = data.roll.id;
+          if (window.innerWidth < 1024) {
+            const domeRect = el.diceStage.getBoundingClientRect();
+            if (domeRect.top < 0 || domeRect.bottom > window.innerHeight) {
+              el.statusBanner.scrollIntoView({ behavior: 'auto', block: 'start' });
+            }
+          }
+          const rollDuration = data.roll.duration || 2600;
+          const initialElapsed = isFirstSnapshot && data.roll.startedAt
+            ? Math.max(0, Math.min(rollDuration - 250, Date.now() - data.roll.startedAt))
+            : 0;
+
+          animateDiceSynced(data.roll, initialElapsed, () => {
+            if (data.roll.isTriple) {
+              playBlackSound();
+            } else {
+              playWinSound();
+            }
+            if (isHost()) {
+              finalizeDiceResults(data.roll);
+            } else if (client.roomData) {
+              renderRoomUI(client.roomData);
+            }
+          });
+        }
+      } else {
+        if (!client.isAnimatingSpin && typeof data.wheelRotation === 'number' && data.phase !== 'spinning') {
+          client.currentRotation = data.wheelRotation;
+          applyWheelRotation(client.currentRotation);
+        }
+
+        if (data.phase === 'spinning' && data.spin && data.spin.id !== client.lastAnimatedSpinId) {
+          client.lastAnimatedSpinId = data.spin.id;
+
+          if (window.innerWidth < 1024) {
+            const wheelRect = el.wheelCanvas.getBoundingClientRect();
+            if (wheelRect.top < 0 || wheelRect.bottom > window.innerHeight) {
+              el.statusBanner.scrollIntoView({ behavior: 'auto', block: 'start' });
+            }
+          }
+
+          const spinDuration = data.spin.duration || 4500;
+          const initialElapsed = isFirstSnapshot && data.spin.startedAt
+            ? Math.max(0, Math.min(spinDuration - 250, Date.now() - data.spin.startedAt))
+            : 0;
+
+          animateWheelSynced(data.spin, initialElapsed, () => {
+            if (data.spin.color === 'black') {
+              playBlackSound();
+            } else {
+              playWinSound();
+            }
+            if (isHost()) {
+              finalizeSpinResults(data.spin);
+            } else if (client.roomData) {
+              renderRoomUI(client.roomData);
+            }
+          });
+        }
+      }
+
+      renderRoomUI(data);
+    }
+
+    function renderRoomUI(data) {
+      const hostMode = isHost();
+      const diceMode = data.gameType === 'dice';
+      const uid = client.user?.uid;
+      const effectivePhase = (client.isAnimatingSpin && data.phase === 'result') ? 'spinning' : data.phase;
+      const displayData = effectivePhase === data.phase ? data : { ...data, phase: effectivePhase };
+      const rawMyPlayer = (!hostMode && data.players && uid) ? data.players[uid] : null;
+      const myPlayer = getEffectivePlayer(rawMyPlayer);
+      const config = data.config || DEFAULT_CONFIG;
+      const payouts = config.payouts || DEFAULT_CONFIG.payouts;
+      const diceCfg = data.diceConfig || DICE_DEFAULT_CONFIG;
+
+      el.rouletteStage.classList.toggle('hidden', diceMode);
+      el.rouletteStage.classList.toggle('flex', !diceMode);
+      el.rouletteBoard.classList.toggle('hidden', diceMode);
+      el.rouletteBoard.classList.toggle('flex', !diceMode);
+
+      el.diceStage.classList.toggle('hidden', !diceMode);
+      el.diceStage.classList.toggle('flex', diceMode);
+      el.diceBoard.classList.toggle('hidden', !diceMode);
+      el.diceBoard.classList.toggle('flex', diceMode);
+
+      if (!diceMode) {
+        resizeAndDrawWheel(false, config.rates);
+      }
+
+      el.playerCoinsArea.classList.toggle('hidden', hostMode);
+      el.playerCoinsArea.classList.toggle('flex', !hostMode);
+      el.playerChipsPanel.classList.toggle('hidden', hostMode);
+      el.playerChipsPanel.classList.toggle('flex', !hostMode);
+
+      el.openSettingsBtn.classList.toggle('hidden', !hostMode);
+      el.openSettingsBtn.classList.toggle('flex', hostMode);
+      el.hostControlsArea.classList.toggle('hidden', !hostMode);
+      el.hostControlsArea.classList.toggle('flex', hostMode);
+      el.hostDiceControlsArea.classList.toggle('hidden', !hostMode);
+      el.hostDiceControlsArea.classList.toggle('flex', hostMode);
+      el.hostGiveAllBtn.classList.toggle('hidden', !hostMode);
+
+      el.colorBoxesHeading.textContent = hostMode ? 'Live Player Bets' : 'Tap a Color to Bet!';
+      el.diceBoardHeading.textContent = hostMode ? 'Live Player Bets' : 'Tap a Box to Bet!';
+      el.hostNameBadge.textContent = `👑 Host: ${data.hostAvatar || ''} ${data.hostName || 'Host'}`;
+      el.blackRateBadge.textContent = `${config.rates?.black ?? 12}%`;
+      el.historyHeading.textContent = diceMode ? 'Last 10 Rolls' : 'Last 10 Spins';
+      el.houseBankBadge.textContent = diceMode
+        ? (diceCfg.greedyMode ? 'Greedy 💀' : 'Triples 💀')
+        : 'Black 💀';
+
+      if (diceMode) {
+        const greedy = Boolean(diceCfg.greedyMode);
+        const triplePay = Number(diceCfg.triplePayout) || 30;
+        el.smallRangeLabel.textContent = greedy ? 'Total 4–9 (2x)' : 'Total 4–10 (2x)';
+        el.bigRangeLabel.textContent = greedy ? 'Total 12–17 (2x)' : 'Total 11–17 (2x)';
+        el.triplePayoutLabel.textContent = `1-1-1 to 6-6-6 • Win ${triplePay}x Coins!`;
+        el.diceRuleSummary.textContent = greedy
+          ? '💀 Triples + 10 & 11 wipe Small/Big!'
+          : '💀 Triples wipe Small & Big!';
+        el.diceModeBadge.textContent = greedy ? 'Greedy Mode' : 'Casino Odds';
+      }
+
+      el.payoutBadge.textContent = `Win ${payouts.red || 4}x Coins!`;
+      el.numberPayoutHeading.textContent = `🎯 Lucky Numbers (${payouts.number || 8}x!)`;
+      el.numberPayoutBadge.textContent = `Win ${payouts.number || 8}x Coins!`;
+      el.safePayoutHeading.textContent = `🛡️ Safe Bets (${payouts.safe || 2}x!)`;
+      el.safePayoutBadge.textContent = `Win ${payouts.safe || 2}x Coins!`;
+
+      if (myPlayer && !client.isAnimatingSpin) {
+        el.balanceDisplay.textContent = Number(myPlayer.balance || 0).toLocaleString();
+      }
+
+      if (hostMode) {
+        el.hostSpinBtn.classList.toggle('hidden', displayData.phase !== 'betting');
+        el.hostNextRoundBtn.classList.toggle('hidden', displayData.phase !== 'result');
+        el.hostRollDiceBtn.classList.toggle('hidden', displayData.phase !== 'betting');
+        el.hostDiceNextBtn.classList.toggle('hidden', displayData.phase !== 'result');
+      }
+
+      if (!hostMode) {
+        const myTotalBet = getTotalBet(myPlayer?.bets);
+        el.clearBetsBtn.disabled = displayData.phase !== 'betting' || myTotalBet <= 0;
+      }
+
+      renderStatusBanner(displayData, myPlayer, hostMode);
+
+      if (diceMode) {
+        renderDiceBoard(displayData, myPlayer, hostMode);
+      } else {
+        renderBettingBoard(displayData, myPlayer, hostMode);
+      }
+
+      if (!client.isAnimatingSpin) {
+        if (diceMode) {
+          renderDiceHistory(data.diceHistory || []);
+        } else {
+          renderHistory(data.history || []);
+        }
+        renderHouseBank(data.houseStats, diceMode);
+        renderScoreboard(data.players || {}, hostMode);
+      }
+    }
+
+    function renderStatusBanner(data, myPlayer, hostMode) {
+      const diceMode = data.gameType === 'dice';
+      el.statusBanner.className = 'kid-card rounded-3xl px-5 py-3.5 text-center transition-all duration-300 border-2';
+
+      if (data.phase === 'betting') {
+        el.statusBanner.classList.add('border-sky-200', 'bg-white/95');
+        el.statusTitle.textContent = 'Place Your Bets!';
+        el.statusSubtitle.textContent = hostMode
+          ? (diceMode ? 'Tap SHAKE & ROLL! when everyone is ready.' : 'Tap SPIN WHEEL! when everyone is ready.')
+          : (diceMode ? 'Pick Small, Big, a Lucky Die (1–6), or Any Triple!' : 'Pick a color, lucky number, or safe bet below!');
+      } else if (data.phase === 'spinning') {
+        el.statusBanner.classList.add('border-amber-300', 'bg-amber-50');
+        if (!client.isAnimatingSpin) {
+          el.statusTitle.textContent = diceMode ? '🔴 LIVE: Rolling Dice... 🎲' : '🔴 LIVE: Spinning... 🎡';
+        }
+        el.statusSubtitle.textContent = diceMode ? 'No more bets! Watch the dice land!' : 'No more bets! Watch the wheel!';
+      } else if (data.phase === 'result' && diceMode && data.roll) {
+        const diceCfg = data.diceConfig || DICE_DEFAULT_CONFIG;
+        const greedy = Boolean(diceCfg.greedyMode);
+        const { dice, sum, isTriple } = data.roll;
+        const isHouseTrap = isTriple || (greedy && (sum === 10 || sum === 11));
+
+        if (isHouseTrap) {
+          el.statusBanner.classList.add('border-slate-700', 'bg-slate-900', 'text-white');
+          el.statusTitle.className = 'text-2xl sm:text-3xl font-bold text-white';
+          el.statusSubtitle.className = 'text-sm sm:text-base font-bold text-slate-300 mt-0.5';
+          el.statusTitle.textContent = isTriple
+            ? `💀 TRIPLE ${dice[0]}s! HOUSE WIPES BIG & SMALL!`
+            : `💀 TOTAL ${sum}! GREEDY HOUSE WINS!`;
+          if (!hostMode && myPlayer && myPlayer.lastWin > 0) {
+            el.statusSubtitle.textContent = `💥 JACKPOT! You still won +${myPlayer.lastWin.toLocaleString()} Coins! 🪙`;
+          } else {
+            el.statusSubtitle.textContent = hostMode ? 'Tap NEXT ROUND to play again!' : 'Better luck next roll!';
+          }
+          return;
+        }
+
+        const isSmall = greedy ? sum <= 9 : sum <= 10;
+        el.statusBanner.classList.add('border-emerald-300', 'bg-emerald-50');
+        el.statusTitle.textContent = `${isSmall ? '🐭 SMALL' : '🐘 BIG'} — TOTAL ${sum}! (${dice.join('-')}) 🎉`;
+        if (hostMode) {
+          el.statusSubtitle.textContent = 'Tap NEXT ROUND when ready!';
+        } else if (myPlayer && myPlayer.lastWin > 0) {
+          const myStreak = Number(myPlayer.streak) || 0;
+          const streakNote = myStreak >= 2 ? ` 🔥 ${myStreak}x Streak!` : '';
+          el.statusSubtitle.textContent = `Woohoo! You won +${myPlayer.lastWin.toLocaleString()} Coins! 🪙${streakNote}`;
+        } else {
+          el.statusSubtitle.textContent = 'Wait for the Host to start the next round!';
+        }
+      } else if (data.phase === 'result' && data.spin) {
+        const winColor = data.spin.color;
+        const winNum = data.spin.number;
+        const meta = COLOR_META[winColor];
+
+        if (winColor === 'black') {
+          el.statusBanner.classList.add('border-slate-700', 'bg-slate-900', 'text-white');
+          el.statusTitle.className = 'text-2xl sm:text-3xl font-bold text-white';
+          el.statusSubtitle.className = 'text-sm sm:text-base font-bold text-slate-300 mt-0.5';
+          el.statusTitle.textContent = '⚫ BLACK! HOUSE WINS!';
+          el.statusSubtitle.textContent = hostMode
+            ? 'Tap NEXT ROUND to play again!'
+            : 'Better luck next spin!';
+          return;
+        }
+
+        el.statusBanner.classList.add('border-emerald-300', 'bg-emerald-50');
+        el.statusTitle.textContent = `${meta.emoji} ${meta.label} #${winNum} WINS! 🎉`;
+        if (hostMode) {
+          el.statusSubtitle.textContent = 'Tap NEXT ROUND when ready!';
+        } else if (myPlayer && myPlayer.lastWin > 0) {
+          const myStreak = Number(myPlayer.streak) || 0;
+          const streakNote = myStreak >= 2 ? ` 🔥 ${myStreak}x Streak!` : '';
+          el.statusSubtitle.textContent = `Woohoo! You won +${myPlayer.lastWin.toLocaleString()} Coins! 🪙${streakNote}`;
+        } else {
+          el.statusSubtitle.textContent = 'Wait for the Host to start the next round!';
+        }
+      }
+
+      el.statusTitle.className = 'text-2xl sm:text-3xl font-bold text-slate-800';
+      el.statusSubtitle.className = 'text-sm sm:text-base font-bold text-slate-500 mt-0.5';
+    }
+
+    function renderBettingBoard(data, myPlayer, hostMode) {
+      const players = data.players || {};
+      const canBet = !hostMode && data.phase === 'betting';
+      const winColor = data.phase === 'result' && data.spin ? data.spin.color : null;
+      const winNum = data.phase === 'result' && data.spin ? data.spin.number : null;
+
+      const uid = client.user?.uid;
+      const playerEntries = Object.entries(players).map(([pUid, p]) =>
+        (pUid === uid && myPlayer) ? myPlayer : p
+      );
+      const boardSig = `${hostMode}|${canBet}|${winColor}|${winNum}|${JSON.stringify(
+        playerEntries.map((p) => [p.avatar, p.bets])
+      )}|${JSON.stringify(myPlayer?.bets || null)}`;
+      if (boardSig === client.lastBoardSig) return;
+      client.lastBoardSig = boardSig;
+
+      ALL_BET_KEYS.forEach((betKey) => {
+        const refs = client.betCardRefs[betKey];
+        if (!refs) return;
+        const { card, myBetBadge, betsList, isLightCard } = refs;
+
+        card.disabled = !canBet && !hostMode;
+        card.style.cursor = canBet ? 'pointer' : 'default';
+
+        let isWinnerCard = false;
+        if (winColor && winColor !== 'black') {
+          if (betKey === winColor) isWinnerCard = true;
+          if (winNum !== null && betKey === `num_${winNum}`) isWinnerCard = true;
+          if (SAFE_BET_MAP[betKey] && SAFE_BET_MAP[betKey].includes(winColor)) isWinnerCard = true;
+        }
+        card.classList.toggle('winner-glow', isWinnerCard);
+
+        if (myBetBadge) {
+          const myAmt = myPlayer && myPlayer.bets ? (Number(myPlayer.bets[betKey]) || 0) : 0;
+          if (!hostMode && myAmt > 0) {
+            myBetBadge.classList.remove('hidden');
+            myBetBadge.textContent = `🪙 ${myAmt}`;
+          } else {
+            myBetBadge.classList.add('hidden');
+          }
+        }
+
+        let pillsHtml = '';
+        const pillClass = isLightCard
+          ? 'px-2 py-0.5 rounded-full bg-slate-800 text-white text-[11px] font-extrabold shadow-sm'
+          : 'px-2 py-0.5 rounded-full bg-white/90 text-slate-900 text-[11px] font-extrabold shadow-sm';
+        for (let i = 0; i < playerEntries.length; i++) {
+          const p = playerEntries[i];
+          const amt = p.bets ? (Number(p.bets[betKey]) || 0) : 0;
+          if (amt > 0) {
+            pillsHtml += `<span class="${pillClass}">${p.avatar} ${amt}</span>`;
+          }
+        }
+        betsList.innerHTML = pillsHtml;
+      });
+    }
+
+    function renderDiceBoard(data, myPlayer, hostMode) {
+      const players = data.players || {};
+      const canBet = !hostMode && data.phase === 'betting';
+      const roll = data.phase === 'result' ? data.roll : null;
+      const diceCfg = data.diceConfig || DICE_DEFAULT_CONFIG;
+      const greedy = Boolean(diceCfg.greedyMode);
+
+      const uid = client.user?.uid;
+      const playerEntries = Object.entries(players).map(([pUid, p]) =>
+        (pUid === uid && myPlayer) ? myPlayer : p
+      );
+      const boardSig = `dice|${hostMode}|${canBet}|${greedy}|${roll ? roll.id : ''}|${JSON.stringify(
+        playerEntries.map((p) => [p.avatar, p.bets])
+      )}|${JSON.stringify(myPlayer?.bets || null)}`;
+      if (boardSig === client.lastBoardSig) return;
+      client.lastBoardSig = boardSig;
+
+      const isHouseTrap = roll ? (roll.isTriple || (greedy && (roll.sum === 10 || roll.sum === 11))) : false;
+
+      DICE_BET_KEYS.forEach((betKey) => {
+        const refs = client.diceCardRefs[betKey];
+        if (!refs) return;
+        const { card, myBetBadge, betsList, isLightCard } = refs;
+
+        card.disabled = !canBet && !hostMode;
+        card.style.cursor = canBet ? 'pointer' : 'default';
+
+        let isWinnerCard = false;
+        if (roll) {
+          if (betKey === 'small' && !isHouseTrap && (greedy ? roll.sum <= 9 : roll.sum <= 10)) isWinnerCard = true;
+          if (betKey === 'big' && !isHouseTrap && (greedy ? roll.sum >= 12 : roll.sum >= 11)) isWinnerCard = true;
+          if (betKey === 'triple' && roll.isTriple) isWinnerCard = true;
+          if (betKey.startsWith('d_')) {
+            const face = Number(betKey.slice(2));
+            if (roll.dice && roll.dice.includes(face)) isWinnerCard = true;
+          }
+        }
+        card.classList.toggle('winner-glow', isWinnerCard);
+
+        if (myBetBadge) {
+          const myAmt = myPlayer && myPlayer.bets ? (Number(myPlayer.bets[betKey]) || 0) : 0;
+          if (!hostMode && myAmt > 0) {
+            myBetBadge.classList.remove('hidden');
+            myBetBadge.textContent = `🪙 ${myAmt}`;
+          } else {
+            myBetBadge.classList.add('hidden');
+          }
+        }
+
+        let pillsHtml = '';
+        const pillClass = isLightCard
+          ? 'px-2 py-0.5 rounded-full bg-slate-800 text-white text-[11px] font-extrabold shadow-sm'
+          : 'px-2 py-0.5 rounded-full bg-white/90 text-slate-900 text-[11px] font-extrabold shadow-sm';
+        for (let i = 0; i < playerEntries.length; i++) {
+          const p = playerEntries[i];
+          const amt = p.bets ? (Number(p.bets[betKey]) || 0) : 0;
+          if (amt > 0) {
+            pillsHtml += `<span class="${pillClass}">${p.avatar} ${amt}</span>`;
+          }
+        }
+        betsList.innerHTML = pillsHtml;
+      });
+    }
+
+    function renderDiceHistory(history) {
+      const topTen = history.slice(0, 10);
+      const historySig = 'dice|' + JSON.stringify(topTen);
+      if (historySig === client.lastHistorySig) return;
+      client.lastHistorySig = historySig;
+
+      if (!topTen.length) {
+        el.historyStrip.innerHTML = '<span class="text-xs font-bold text-slate-400">No rolls yet!</span>';
+        return;
+      }
+
+      let html = '';
+      topTen.forEach((item) => {
+        if (item.isTriple) {
+          html += `<span class="px-2.5 h-9 rounded-full border-2 bg-slate-900 border-amber-400 text-amber-300 flex items-center justify-center font-fun font-bold text-xs shadow-sm">💀 ${item.dice.join('-')}</span>`;
+        } else if (item.isHouseTrap) {
+          html += `<span class="px-2.5 h-9 rounded-full border-2 bg-slate-800 border-slate-600 text-white flex items-center justify-center font-fun font-bold text-xs shadow-sm">💀 ${item.sum}</span>`;
+        } else if (item.smallWins) {
+          html += `<span class="px-2.5 h-9 rounded-full border-2 bg-sky-500 border-sky-700 text-white flex items-center justify-center font-fun font-bold text-xs shadow-sm">S ${item.sum}</span>`;
+        } else {
+          html += `<span class="px-2.5 h-9 rounded-full border-2 bg-rose-500 border-rose-700 text-white flex items-center justify-center font-fun font-bold text-xs shadow-sm">B ${item.sum}</span>`;
+        }
+      });
+      el.historyStrip.innerHTML = html;
+    }
+
+    function renderHistory(history) {
+      const topTen = history.slice(0, 10);
+      const historySig = JSON.stringify(topTen);
+      if (historySig === client.lastHistorySig) return;
+      client.lastHistorySig = historySig;
+
+      if (!topTen.length) {
+        el.historyStrip.innerHTML = '<span class="text-xs font-bold text-slate-400">No spins yet!</span>';
+        return;
+      }
+
+      let html = '';
+      topTen.forEach((item) => {
+        const meta = COLOR_META[item.color] || COLOR_META.black;
+        const label = item.label || (item.number ? String(item.number) : '💀');
+        html += `<span class="w-9 h-9 rounded-full border-2 flex items-center justify-center font-fun font-bold text-sm shadow-sm ${meta.circleClass}">${label}</span>`;
+      });
+      el.historyStrip.innerHTML = html;
+    }
+
+    function renderHouseBank(houseStats, diceMode = false) {
+      const stats = houseStats || { netProfit: 0, totalBet: 0, totalPaid: 0, spins: 0, blackHits: 0 };
+      const net = Number(stats.netProfit) || 0;
+      const spins = Number(stats.spins) || 0;
+      const blackHits = Number(stats.blackHits) || 0;
+      const roundWord = diceMode ? 'Rolls' : 'Spins';
+      const trapWord = diceMode ? 'House Traps 💀' : 'Black 💀';
+
+      if (net > 0) {
+        el.houseBankAmount.textContent = `🪙 +${net.toLocaleString()}`;
+        el.houseBankAmount.className = 'font-black text-base px-3.5 py-1 rounded-full bg-amber-400 text-slate-900 tabular-nums shadow-sm';
+        el.houseBankSubtext.textContent = `${roundWord}: ${spins} • ${trapWord}: ${blackHits} • The House is winning!`;
+      } else if (net < 0) {
+        el.houseBankAmount.textContent = `🪙 ${net.toLocaleString()}`;
+        el.houseBankAmount.className = 'font-black text-base px-3.5 py-1 rounded-full bg-rose-500 text-white tabular-nums shadow-sm';
+        el.houseBankSubtext.textContent = `${roundWord}: ${spins} • ${trapWord}: ${blackHits} • Players ahead... for now!`;
+      } else {
+        el.houseBankAmount.textContent = '🪙 0';
+        el.houseBankAmount.className = 'font-black text-base px-3.5 py-1 rounded-full bg-slate-700 text-slate-200 tabular-nums';
+        el.houseBankSubtext.textContent = spins > 0
+          ? `${roundWord}: ${spins} • ${trapWord}: ${blackHits} • All even!`
+          : `${roundWord}: 0 • Waiting for bets...`;
+      }
+    }
+
+    function renderScoreboard(playersObj, hostMode) {
+      const entries = Object.entries(playersObj).sort((a, b) => (b[1].balance || 0) - (a[1].balance || 0));
+      const scoreboardSig = `${hostMode}|${JSON.stringify(
+        entries.map(([uid, p]) => [uid, p.name, p.avatar, p.balance, p.lastWin, p.streak || 0, getTotalBet(p.bets)])
+      )}`;
+      if (scoreboardSig === client.lastScoreboardSig) return;
+      client.lastScoreboardSig = scoreboardSig;
+
+      if (entries.length === 0) {
+        el.scoreboardList.innerHTML = '<p class="text-sm font-bold text-slate-400 text-center py-3">Waiting for players to join...</p>';
+        return;
+      }
+
+      let rowsHtml = '';
+      entries.forEach(([uid, p], index) => {
+        const totalBet = getTotalBet(p.bets);
+        const streak = Number(p.streak) || 0;
+        const isMe = client.user && client.user.uid === uid;
+        const rankIcon = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`;
+        const streakBadgeHtml = streak >= 2
+          ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 text-white text-[11px] font-black shadow-sm">🔥 ${streak}x Streak</span>`
+          : '';
+        const hostButtonsHtml = hostMode
+          ? `
+            <button type="button" data-give-uid="${escapeHtml(uid)}" data-give-amt="100" class="chunky-btn px-2.5 py-1 rounded-xl bg-sky-500 text-white font-black text-xs border-b-2 border-sky-700">+100</button>
+            <button type="button" data-give-uid="${escapeHtml(uid)}" data-give-amt="500" class="chunky-btn px-2.5 py-1 rounded-xl bg-emerald-500 text-white font-black text-xs border-b-2 border-emerald-700">+500</button>
+          `
+          : '';
+
+        rowsHtml += `
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl border-2 ${
+            isMe ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-100'
+          }">
+            <div class="flex items-center gap-2.5">
+              <span class="text-base font-black w-7 text-center">${rankIcon}</span>
+              <span class="text-2xl">${p.avatar || '🐶'}</span>
+              <div>
+                <div class="flex flex-wrap items-center gap-1.5 font-extrabold text-sm sm:text-base text-slate-800">
+                  <span>${escapeHtml(p.name || 'Player')}</span>
+                  ${isMe ? '<span class="text-xs text-amber-600">(You)</span>' : ''}
+                  ${streakBadgeHtml}
+                </div>
+                <div class="text-xs font-bold text-slate-500">
+                  ${totalBet > 0 ? `Betting: 🪙 ${totalBet.toLocaleString()}` : 'No bet yet'}
+                  ${p.lastWin > 0 ? ` • <span class="text-emerald-600 font-black">Won +${p.lastWin.toLocaleString()}!</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 ml-auto">
+              <span class="font-black text-base text-emerald-700 bg-emerald-100 px-3 py-1 rounded-full tabular-nums">🪙 ${Number(p.balance || 0).toLocaleString()}</span>
+              ${hostButtonsHtml}
+            </div>
+          </div>
+        `;
+      });
+
+      el.scoreboardList.innerHTML = rowsHtml;
+    }
+
+    /* =====================================================================
+     * 9. HOST SETTINGS MODALS (Roulette & Triple Dice)
+     * ===================================================================== */
+    function updateBlackRatePreview() {
+      let sum = 0;
+      BETTABLE_COLORS.forEach((c) => {
+        sum += Number(document.getElementById(`rate-${c}`).value) || 0;
+      });
+      const black = Math.round((100 - sum) * 10) / 10;
+      el.rateBlackPreview.textContent = `${black}%`;
+      el.rateBlackPreview.classList.toggle('text-rose-400', black < 0);
+      el.rateBlackPreview.classList.toggle('text-amber-300', black >= 0);
+      return black;
+    }
+
+    function openSettingsModal() {
+      if (!isHost() || !client.roomData) return;
+      if (isDiceGame()) {
+        openDiceSettingsModal();
+        return;
+      }
+      const cfg = client.roomData.config || DEFAULT_CONFIG;
+      BETTABLE_COLORS.forEach((c) => {
+        document.getElementById(`rate-${c}`).value = cfg.rates?.[c] ?? 22;
+        document.getElementById(`payout-${c}`).value = cfg.payouts?.[c] ?? 4;
+      });
+      document.getElementById('payout-safe').value = cfg.payouts?.safe ?? 2;
+      document.getElementById('payout-number').value = cfg.payouts?.number ?? 8;
+      updateBlackRatePreview();
+      el.settingsError.classList.add('hidden');
+      el.settingsModal.classList.remove('hidden');
+      el.settingsModal.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      el.settingsModal.classList.add('hidden');
+      el.settingsModal.classList.remove('flex');
+    }
+
+    async function handleSaveSettings(e) {
+      e.preventDefault();
+      if (!isHost() || !client.roomCode) return;
+
+      const rates = {};
+      const payouts = {};
+      let sum = 0;
+      BETTABLE_COLORS.forEach((c) => {
+        const r = Math.max(0, Number(document.getElementById(`rate-${c}`).value) || 0);
+        const p = Math.max(1.1, Number(document.getElementById(`payout-${c}`).value) || 4);
+        rates[c] = r;
+        payouts[c] = p;
+        sum += r;
+      });
+
+      if (sum > 100) {
+        el.settingsError.textContent = 'Total color win rates cannot go over 100%!';
+        el.settingsError.classList.remove('hidden');
+        return;
+      }
+      rates.black = Math.round((100 - sum) * 10) / 10;
+      payouts.safe = Math.max(1.1, Number(document.getElementById('payout-safe').value) || 2);
+      payouts.number = Math.max(1.1, Number(document.getElementById('payout-number').value) || 8);
+
+      try {
+        await updateDoc(getRoomRef(client.roomCode), {
+          config: { rates, payouts }
+        });
+        closeSettingsModal();
+        showToast('Settings saved!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not save settings.', 'error');
+      }
+    }
+
+    function openDiceSettingsModal() {
+      if (!isHost() || !client.roomData) return;
+      const dCfg = client.roomData.diceConfig || DICE_DEFAULT_CONFIG;
+      el.diceGreedyToggle.checked = Boolean(dCfg.greedyMode);
+      el.diceTriplePayoutInput.value = Number(dCfg.triplePayout) || 30;
+      el.diceSettingsModal.classList.remove('hidden');
+      el.diceSettingsModal.classList.add('flex');
+    }
+
+    function closeDiceSettingsModal() {
+      el.diceSettingsModal.classList.add('hidden');
+      el.diceSettingsModal.classList.remove('flex');
+    }
+
+    async function handleSaveDiceSettings(e) {
+      e.preventDefault();
+      if (!isHost() || !client.roomCode) return;
+      const greedyMode = Boolean(el.diceGreedyToggle.checked);
+      const triplePayout = Math.max(10, Math.min(50, Number(el.diceTriplePayoutInput.value) || 30));
+
+      try {
+        await updateDoc(getRoomRef(client.roomCode), {
+          diceConfig: { greedyMode, triplePayout }
+        });
+        closeDiceSettingsModal();
+        showToast('Triple Dice settings saved!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Could not save settings.', 'error');
+      }
+    }
+
+    /* =====================================================================
+     * 10. INITIALIZATION, AUTH & EVENT LISTENERS
+     * ===================================================================== */
+    function initAvatarPicker() {
+      el.avatarGrid.innerHTML = '';
+      AVATARS.forEach((emoji) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `avatar-btn chunky-btn py-2.5 rounded-2xl bg-slate-50 border-2 border-slate-200 text-3xl flex items-center justify-center ${
+          emoji === client.selectedAvatar ? 'selected' : ''
+        }`;
+        btn.textContent = emoji;
+        btn.addEventListener('click', () => {
+          client.selectedAvatar = emoji;
+          el.avatarGrid.querySelectorAll('.avatar-btn').forEach((b) => b.classList.remove('selected'));
+          btn.classList.add('selected');
+        });
+        el.avatarGrid.appendChild(btn);
+      });
+    }
+
+    function cacheBetCardRefs() {
+      ALL_BET_KEYS.forEach((betKey) => {
+        const card = document.getElementById(`card-${betKey}`);
+        const myBetBadge = document.getElementById(`mybet-${betKey}`);
+        const betsList = document.getElementById(`bets-${betKey}`);
+        if (card && betsList) {
+          client.betCardRefs[betKey] = {
+            card,
+            myBetBadge,
+            betsList,
+            isLightCard: betKey === 'white' || betKey === 'num_7' || betKey === 'num_8'
+          };
+        }
+      });
+
+      DICE_BET_KEYS.forEach((betKey) => {
+        const card = document.getElementById(`dcard-${betKey}`);
+        const myBetBadge = document.getElementById(`dmybet-${betKey}`);
+        const betsList = document.getElementById(`dbets-${betKey}`);
+        if (card && betsList) {
+          client.diceCardRefs[betKey] = {
+            card,
+            myBetBadge,
+            betsList,
+            isLightCard: betKey.startsWith('d_') || betKey === 'triple'
+          };
+        }
+      });
+    }
+
+    function onUserReady(user, isGuest = false) {
+      client.user = user;
+      el.createRoomBtn.disabled = false;
+      el.joinRoomBtn.disabled = false;
+      el.authStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+      el.authStatusText.textContent = isGuest ? 'Ready to play! (Guest Mode)' : 'Ready to play!';
+
+      const savedCode = loadActiveSession();
+      if (savedCode && !client.roomCode) {
+        getDoc(getRoomRef(savedCode))
+          .then((snap) => {
+            if (!snap.exists()) {
+              clearActiveSession();
+              return;
+            }
+            const data = snap.data();
+            const isMember = data.hostId === user.uid || Boolean(data.players && data.players[user.uid]);
+            if (isMember) {
+              enterRoom(savedCode);
+              showToast(`Welcome back to Room ${savedCode}!`, 'success');
+            } else {
+              clearActiveSession();
+            }
+          })
+          .catch(() => {});
+      }
+    }
+
+    function initAuth() {
+      let resolved = false;
+      const fallbackTimer = setTimeout(() => {
+        if (!resolved) {
+          resolved = true;
+          onUserReady({ uid: getOrCreateGuestUid(), isGuest: true }, true);
+        }
+      }, 4000);
+
+      onAuthStateChanged(auth, (user) => {
+        if (user && !resolved) {
+          resolved = true;
+          clearTimeout(fallbackTimer);
+          onUserReady(user, false);
+        }
+      });
+
+      signInAnonymously(auth).catch((err) => {
+        console.warn('Anonymous auth unavailable, falling back to Guest Mode:', err);
+        if (!resolved) {
+          resolved = true;
+          clearTimeout(fallbackTimer);
+          onUserReady({ uid: getOrCreateGuestUid(), isGuest: true }, true);
+        }
+      });
+    }
+
+    function bindEvents() {
+      cacheBetCardRefs();
+
+      // Lobby 2-game picker
+      document.querySelectorAll('[data-game-pick]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          client.selectedGameType = btn.dataset.gamePick;
+          document.querySelectorAll('[data-game-pick]').forEach((b) => b.classList.remove('selected'));
+          btn.classList.add('selected');
+        });
+      });
+
+      // Chip selector
+      document.querySelectorAll('.chip-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          client.selectedChip = Number(btn.dataset.chip) || 10;
+          document.querySelectorAll('.chip-btn').forEach((b) => b.classList.remove('chip-selected'));
+          btn.classList.add('chip-selected');
+          playChipSound();
+        });
+      });
+
+      // Roulette betting cards
+      document.querySelectorAll('[data-color]').forEach((btn) => {
+        btn.addEventListener('click', () => handlePlaceBet(btn.dataset.color));
+      });
+
+      // Triple Dice betting cards
+      document.querySelectorAll('[data-dice-bet]').forEach((btn) => {
+        btn.addEventListener('click', () => handlePlaceBet(btn.dataset.diceBet));
+      });
+
+      // Clear bets
+      el.clearBetsBtn.addEventListener('click', handleClearBets);
+
+      // Host Roulette action buttons
+      el.hostSpinBtn.addEventListener('click', handleHostSpin);
+      el.hostNextRoundBtn.addEventListener('click', handleHostNextRound);
+      el.hostRescueBtn.addEventListener('click', () => {
+        if (isHost() && client.roomData && client.roomData.spin) {
+          client.finalizingSpinId = null;
+          finalizeSpinResults(client.roomData.spin);
+        } else {
+          forceResyncRoom(false);
+        }
+      });
+
+      // Host Dice action buttons
+      el.hostRollDiceBtn.addEventListener('click', handleHostRollDice);
+      el.hostDiceNextBtn.addEventListener('click', handleHostNextRound);
+      el.hostDiceRescueBtn.addEventListener('click', () => {
+        if (isHost() && client.roomData && client.roomData.roll) {
+          client.finalizingSpinId = null;
+          finalizeDiceResults(client.roomData.roll);
+        } else {
+          forceResyncRoom(false);
+        }
+      });
+
+      // Host Give Everyone +500 & Scoreboard delegated +100/+500
+      el.hostGiveAllBtn.addEventListener('click', () => handleHostGiveAll(500));
+      el.scoreboardList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-give-uid]');
+        if (!btn) return;
+        const targetUid = btn.dataset.giveUid;
+        const amt = Number(btn.dataset.giveAmt) || 100;
+        handleHostGiveCoins(targetUid, amt);
+      });
+
+      // Emoji reactions
+      document.querySelectorAll('[data-react]').forEach((btn) => {
+        btn.addEventListener('click', () => handleSendReaction(btn.dataset.react));
+      });
+
+      // Lobby buttons
+      el.createRoomBtn.addEventListener('click', handleCreateRoom);
+      el.joinRoomBtn.addEventListener('click', handleJoinRoom);
+      el.joinCodeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !el.joinRoomBtn.disabled) {
+          handleJoinRoom();
+        }
+      });
+      el.leaveRoomBtn.addEventListener('click', leaveRoom);
+      el.syncRoomBtn.addEventListener('click', () => forceResyncRoom(false));
+
+      // Settings modals
+      el.openSettingsBtn.addEventListener('click', openSettingsModal);
+      el.closeSettingsBtn.addEventListener('click', closeSettingsModal);
+      el.settingsModal.addEventListener('click', (e) => {
+        if (e.target === el.settingsModal) closeSettingsModal();
+      });
+      BETTABLE_COLORS.forEach((c) => {
+        document.getElementById(`rate-${c}`).addEventListener('input', updateBlackRatePreview);
+      });
+      el.resetDefaultsBtn.addEventListener('click', () => {
+        BETTABLE_COLORS.forEach((c) => {
+          document.getElementById(`rate-${c}`).value = 22;
+          document.getElementById(`payout-${c}`).value = 4;
+        });
+        document.getElementById('payout-safe').value = 2;
+        document.getElementById('payout-number').value = 8;
+        updateBlackRatePreview();
+        el.settingsError.classList.add('hidden');
+      });
+      el.settingsForm.addEventListener('submit', handleSaveSettings);
+
+      el.closeDiceSettingsBtn.addEventListener('click', closeDiceSettingsModal);
+      el.diceSettingsForm.addEventListener('submit', handleSaveDiceSettings);
+      el.diceSettingsModal.addEventListener('click', (e) => {
+        if (e.target === el.diceSettingsModal) closeDiceSettingsModal();
+      });
+
+      // Copy room code (iFrame-safe)
+      el.copyCodeBtn.addEventListener('click', () => {
+        if (!client.roomCode) return;
+        const temp = document.createElement('textarea');
+        temp.value = client.roomCode;
+        document.body.appendChild(temp);
+        temp.select();
+        try {
+          document.execCommand('copy');
+          showToast(`Copied code: ${client.roomCode}`, 'success');
+        } catch (_) {
+          showToast(`Room code: ${client.roomCode}`, 'info');
+        }
+        temp.remove();
+      });
+
+      // Sound & Music toggles
+      el.soundToggleBtn.addEventListener('click', () => {
+        client.soundEnabled = !client.soundEnabled;
+        el.soundIcon.textContent = client.soundEnabled ? '🔊' : '🔇';
+        el.soundLabel.textContent = client.soundEnabled ? 'Sound On' : 'Muted';
+      });
+      el.musicToggleBtn.addEventListener('click', () => {
+        client.musicEnabled = !client.musicEnabled;
+        updateMusicButtonUI();
+        if (client.musicEnabled) {
+          startBackgroundMusic();
+        } else {
+          stopBackgroundMusic();
+        }
+      });
+
+      // Unlock Web Audio on first tap/click
+      const unlockAudioOnce = () => {
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        if (client.roomCode && client.musicEnabled && !client.musicTimer) {
+          startBackgroundMusic();
+        }
+      };
+      document.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+
+      // Accidental Back-button protection while in a room
+      window.addEventListener('popstate', () => {
+        if (client.roomCode) {
+          try {
+            history.pushState({ inRoom: true, code: client.roomCode }, '');
+          } catch (_) {}
+          showToast('Tap "← Leave" in the top-left to exit the room!', 'info');
+        }
+      });
+
+      // Network & visibility resilience
+      window.addEventListener('offline', () => {
+        updateNetStatusUI('offline');
+        showToast('Wi-Fi disconnected! Waiting to reconnect...', 'warning');
+      });
+      window.addEventListener('online', () => {
+        updateNetStatusUI('syncing');
+        if (client.roomCode) {
+          flushPendingBets();
+          forceResyncRoom(true);
+          showToast('Back online! Synced with room ✅', 'success');
+        }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          stopBackgroundMusic();
+        } else {
+          if (client.roomCode) {
+            startBackgroundMusic();
+            forceResyncRoom(true);
+          }
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (client.roomCode && !isDiceGame()) {
+          resizeAndDrawWheel(false);
+        }
+      });
+    }
+
+    // Boot application
+    window.__partyAppBooted = true;
+    try {
+      loadProfile();
+      initAvatarPicker();
+      updateMusicButtonUI();
+      bindEvents();
+      initAuth();
+    } catch (bootErr) {
+      console.error('Boot error:', bootErr);
+      el.authStatusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+      el.authStatusText.textContent = 'Startup error — tap Reload!';
+      const retryBtn = document.getElementById('bootRetryBtn');
+      if (retryBtn) retryBtn.classList.remove('hidden');
+    }
+  </script>
+  <script>
+    // Watchdog: if mobile 4G blocks/stalls the Firebase module download, show a Reload button
+    setTimeout(function () {
+      if (!window.__partyAppBooted) {
+        var dot = document.getElementById('authStatusDot');
+        var txt = document.getElementById('authStatusText');
+        var btn = document.getElementById('bootRetryBtn');
+        if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+        if (txt) txt.textContent = 'Slow connection — tap Reload to try again!';
+        if (btn) btn.classList.remove('hidden');
+      }
+    }, 6000);
+  </script>
+</body>
+</html>
